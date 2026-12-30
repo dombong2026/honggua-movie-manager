@@ -4,7 +4,12 @@ const fs=require('node:fs');const fsp=fs.promises;
 const path=require('node:path');
 const crypto=require('node:crypto');const C=require('./core.cjs'),L=require('./library.cjs');
 const {AccessController,EncryptedStore}=require('./access.cjs'),config=require('./commercial-config.json');
-app.setName('Honggua Movie Manager Commercial');
+// Keep the existing proprietary edition's profile and app identity across the display-name change.
+app.setName('Honggua Movie Manager');
+if(!app.commandLine.hasSwitch('user-data-dir')){
+ const profile=path.join(app.getPath('appData'),'Honggua Movie Manager Commercial');
+ fs.mkdirSync(profile,{recursive:true});app.setPath('userData',profile);
+}
 const acquired=process.platform==='linux'?true:app.requestSingleInstanceLock();if(!acquired)app.quit();
 protocol.registerSchemesAsPrivileged([{scheme:'honggua-media',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}}]);
 let win,store,access,quitting=false,running=new Map(),timer,lastAccess='',processing=new Set(),ffmpegInfo={available:false,version:''};
@@ -56,8 +61,8 @@ function guardedResponse(response){
 app.whenReady().then(async()=>{
  if(!acquired)return;
  store=new C.Store(path.join(app.getPath('userData'),'state.json'));
- access=new AccessController({store:new EncryptedStore(path.join(app.getPath('userData'),'commercial-access'),safeStorage),productId:config.productId,agreementVersion:config.agreementVersion,request:C.licenseRequest});
- state().directory ||= path.join(app.getPath('downloads'),'Honggua Movie Manager Commercial');
+ access=new AccessController({store:new EncryptedStore(path.join(app.getPath('userData'),'commercial-access'),safeStorage),productId:config.marketplaceEnabled===true?config.productId:'',agreementVersion:config.agreementVersion,request:C.licenseRequest});
+ state().directory ||= path.join(app.getPath('downloads'),'Honggua Movie Manager');
  // Files from interrupted sessions are never treated as complete.
  for(const j of state().jobs){if(j.status==='paused'&&j.file?.endsWith('.part')===false){try{fs.rmSync(j.file+'.part',{force:true})}catch{}}}
  store.save();
@@ -69,7 +74,7 @@ app.whenReady().then(async()=>{
    if(!m||!fs.existsSync(m.file))return new Response('Not found',{status:404});
    try{return guardedResponse(await C.mediaResponse(m.file,req))}catch{return new Response(null,{status:404})}
  });
- win=new BrowserWindow({width:1280,height:820,minWidth:760,minHeight:560,title:'Honggua Movie Manager Commercial',icon:path.join(__dirname,'../assets/icon.png'),backgroundColor:'#10141e',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+ win=new BrowserWindow({width:1280,height:820,minWidth:760,minHeight:560,title:'Honggua Movie Manager',icon:path.join(__dirname,'../assets/icon.png'),backgroundColor:'#10141e',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
  win.webContents.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
  win.setMenuBarVisibility(false);win.loadFile(path.join(__dirname,'index.html'));
@@ -93,7 +98,7 @@ app.whenReady().then(async()=>{
  register('progress',(id,seconds)=>{const m=locate(id);if(Number.isFinite(seconds)&&seconds>=0&&seconds<864000){m.seconds=seconds;store.save()}return true});
  register('merge',async(ids,mode)=>{if(!Array.isArray(ids)||ids.length<2||!['fast','convert'].includes(mode))C.fail('INVALID_SELECTION');const selected=ids.map(locate);if(selected.some(m=>!fs.existsSync(m.file)))C.fail('NOT_FOUND');const r=await dialog.showSaveDialog(win,{defaultPath:path.join(state().directory,'Merged.mp4'),filters:[{name:'MP4',extensions:['mp4']}]});if(r.canceled)return snapshot();access.requireAccess();const c=new AbortController();processing.add(c);try{await C.mergeMedia(selected.map(m=>m.file),r.filePath,mode,ffmpeg(),c.signal);addFile(r.filePath,true);state().history.unshift({title:path.basename(r.filePath),kind:'merge',at:new Date().toISOString(),count:ids.length});state().history=state().history.slice(0,1000);update();return snapshot()}finally{processing.delete(c)}});
  register('transcode',async id=>{const m=locate(id);const r=await dialog.showSaveDialog(win,{defaultPath:path.join(state().directory,C.safeName(m.title)+'-compatible.mp4'),filters:[{name:'MP4',extensions:['mp4']}]});if(r.canceled)return snapshot();access.requireAccess();const c=new AbortController();processing.add(c);try{await C.transcodeMedia(m.file,r.filePath,ffmpeg(),c.signal);addFile(r.filePath,true,m.title+' (MP4)',m);state().history.unshift({title:path.basename(r.filePath),kind:'transcode',at:new Date().toISOString(),count:1});state().history=state().history.slice(0,1000);update();return snapshot()}finally{processing.delete(c)}});
- register('marketplace',async(action)=>{const routes={shop:action==='shop'?'/account/orders/new/'+C.parseProductId(config.productId):'',licenses:'/account/licenses',orders:'/account/orders',author:'https://tonsamith.com',source:'https://github.com/dombong2026/honggua-movie-manager/tree/commercial-v0.0.1'};if(!Object.hasOwn(routes,action))C.fail('INVALID_ACTION');await shell.openExternal(routes[action].startsWith('/')?C.BAMBODIA+routes[action]:routes[action]);return true});
+ register('marketplace',async(action)=>{if(action==='shop'&&config.marketplaceEnabled!==true)C.fail('PRODUCT_NOT_CONFIGURED');const routes={shop:action==='shop'?'/account/orders/new/'+C.parseProductId(config.productId):'',licenses:'/account/licenses',orders:'/account/orders',author:'https://tonsamith.com',source:'https://github.com/dombong2026/honggua-movie-manager/tree/commercial-v0.0.1'};if(!Object.hasOwn(routes,action))C.fail('INVALID_ACTION');await shell.openExternal(routes[action].startsWith('/')?C.BAMBODIA+routes[action]:routes[action]);return true});
  register('license',async(action,key)=>{try{await access.license(action,key);return snapshot()}finally{enforceRevocation();update(false)}});
  timer=setInterval(tick,1000);tick();
 

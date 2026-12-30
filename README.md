@@ -1,4 +1,4 @@
-# Honggua Movie Manager Commercial — v0.0.1
+# Honggua Movie Manager — v0.0.1
 
 **English | ខ្មែរ** · Ton Samith · [tonsamith.com](https://tonsamith.com) · [Bambodia](https://bambodia.com)
 
@@ -16,8 +16,9 @@ GPL edition on the main branch.
   batch public HTTPS downloads with filename presets, queue pause/retry, collection playback and
   saved positions, ordered FFmpeg merging, MP4 conversion, processing history.
 - After trial: protected media operations are locked in the main process.
-  The user may still change language/theme, review terms, purchase and
-  activate a valid license, or open the existing download directory.
+  The user may still change language/theme, review terms, or open the
+  existing download directory. Purchase and activation will be available
+  in an approved production build.
 - Bambodia handles account, checkout and paid license issuance; this
   application never takes payment card details.
 - Paid activation is specific to the configured official product and random
@@ -26,7 +27,7 @@ GPL edition on the main branch.
 - Windows OS-encrypted trial and credentials persist across ordinary restarts
   and uninstall/reinstall retaining application data. Two copies detect or
   recover ordinary corruption. A high-water clock and monotonic elapsed time
-  deter ordinary clock rollback. They are NOT a tamper-proof server trial. The unconfigured QA candidate uses local evaluation state only.
+  deter ordinary clock rollback. They are NOT a tamper-proof server trial. The QA candidate pins Bambodia product ID 210372609 but uses local evaluation state only; live checkout and activation are disabled.
 - Expiration never deletes user media. Separate user-data directory and
   app ID prevent interference with the GPL edition.
 
@@ -51,8 +52,9 @@ from the installer; there is no production clock override/test unlock switch.
 
 ## Commercial launch gates | លក្ខខណ្ឌចេញផ្សាយ
 **This candidate is not ready for commercial sale.** The developer must:
-1. Set the official Honggua Movie Manager Commercial nine-digit ID in
-   `src/commercial-config.json`. The desktop renderer cannot change the ID.
+1. The official Bambodia product ID 210372609 is pinned in
+   `src/commercial-config.json`. The listing is still a draft; activate live sales
+   only after approval and production verification. The desktop renderer cannot change the ID.
 2. Verify hosted checkout and live activate/validate/deactivate/revocation,
    using authorized test licenses and the intended Bambodia plan.
 3. Complete server-authoritative trial deployment and verify reinstalls, expiry,

@@ -1,5 +1,6 @@
 {
-  "productId": "",
+  "productId": "210372609",
   "agreementVersion": "2026-12-31-candidate",
-  "trialDays": 7
+  "trialDays": 7,
+  "marketplaceEnabled": false
 }

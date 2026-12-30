@@ -1,7 +1,7 @@
 {
-  "name": "honggua-movie-manager-commercial",
+  "name": "honggua-movie-manager",
   "version": "0.0.1",
-  "description": "Honggua Movie Manager Commercial — authorized media management",
+  "description": "Honggua Movie Manager — authorized media management",
   "author": "Ton Samith",
   "homepage": "https://tonsamith.com",
   "license": "UNLICENSED",
@@ -23,8 +23,8 @@
   },
   "build": {
     "appId": "com.tonsamith.hongguamoviemanager.commercial",
-    "productName": "Honggua Movie Manager Commercial",
-    "artifactName": "Honggua-Movie-Manager-Commercial-Setup-${version}.${ext}",
+    "productName": "Honggua Movie Manager",
+    "artifactName": "Honggua-Movie-Manager-Setup-${version}.${ext}",
     "files": [
       "src/**/*",
       "assets/**/*",
@@ -53,7 +53,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Honggua Movie Manager Commercial",
+      "shortcutName": "Honggua Movie Manager",
       "deleteAppDataOnUninstall": false
     },
     "extraFiles": [

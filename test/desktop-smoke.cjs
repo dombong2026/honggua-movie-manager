@@ -12,7 +12,8 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
  assert.match(await page.evaluate(()=>window.honggua.importMedia().then(()=>'',e=>e.message)),/ACCESS_REQUIRED/);
  await page.locator('#agree').check();await page.getByRole('button',{name:'Accept and start trial'}).click();
- await page.getByRole('heading',{name:'Library',exact:true}).waitFor();const trial=await page.evaluate(()=>window.honggua.state());assert.equal(trial.license.daysRemaining,7);
+ await page.getByRole('heading',{name:'Library',exact:true}).waitFor();const trial=await page.evaluate(()=>window.honggua.state());assert.equal(trial.license.daysRemaining,7);assert.equal(trial.productId,'210372609');assert.equal(trial.license.productConfigured,false);assert.equal(await page.title(),'Honggua Movie Manager');assert.equal(await instance.evaluate(({app})=>app.getName()),'Honggua Movie Manager');
+ assert.match(await page.evaluate(()=>window.honggua.marketplace('shop').then(()=>'',e=>e.message)),/PRODUCT_NOT_CONFIGURED/);assert.match(await page.evaluate(()=>window.honggua.license('activate','BAM-'+('A'.repeat(48))).then(()=>'',e=>e.message)),/PRODUCT_NOT_CONFIGURED/);
  await instance.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]})},clip);
  await page.getByRole('button',{name:'Import local files'}).click();await page.getByText('Authorized test clip',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Play',exact:true}).click();await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2,{timeout:20000});
@@ -33,7 +34,7 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  let expired=await page.evaluate(()=>window.honggua.state());assert.equal(expired.license.status,'trial_expired');assert.equal(expired.license.trialEndsAt,trial.license.trialEndsAt);assert.equal(expired.media.length,1);
  assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
  for(const method of ['importMedia','queue','merge','media','progress','allJobs','scan','editMedia','transcode','clearHistory'])assert.match(await page.evaluate(method=>window.honggua[method]().then(()=>'',e=>e.message),method),/ACCESS_REQUIRED/);
- assert.equal(await page.evaluate(()=>window.honggua.settings({productId:'123456789'}).then(s=>s.productId)), '');
+ assert.equal(await page.evaluate(()=>window.honggua.settings({productId:'123456789'}).then(s=>s.productId)), '210372609');
  assert.equal(await page.evaluate(()=>window.honggua.state().then(s=>s.license.allowed)),false);await fs.access(clip);
  console.log('PASS: native Electron '+(process.platform==='win32'?'Windows OS-encrypted':'Linux test-encrypted')+' trial, IPC lock, local playback, Khmer settings, restart/expiration, product pinning and intact media');
  }finally{await instance?.close();await fs.rm(dir,{recursive:true,force:true})}

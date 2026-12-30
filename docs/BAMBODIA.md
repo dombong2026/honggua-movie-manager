@@ -1,34 +1,18 @@
-# Bambodia integration — commercial edition
+# Bambodia licensing — Honggua Movie Manager
 
-Verified source contract in the owner's Bambodia Laravel repository,
-inspected 2026-12-31:
-- POST https://bambodia.com/api/v1/licenses/device/activate
-- POST https://bambodia.com/api/v1/licenses/device/validate
-- POST https://bambodia.com/api/v1/licenses/device/deactivate
-- Hosted checkout /account/orders/new/{product}, account orders and licenses.
+Product name: **Honggua Movie Manager**
+Bambodia public product ID: **210372609**
 
-Device API headers: Authorization Bearer BAM- plus 48 uppercase hexadecimal
-characters; X-Bambodia-Product (developer-configured nine-digit public ID);
-X-Bambodia-Installation-Key (persistent random 64-character hex ID).
-Activation/validation status must be activated/active, valid true, and the
-same product ID. Successful server response supplies check_again_after_seconds
-(21600 in inspected controller); commercial client caps this at six hours.
-Deactivation status must be deactivated. HTTP explicit rejection clears grants;
-network failures do not extend cached verified access. All network calls use
-TLS, no redirects, a fixed host and a bounded timeout. The renderer never
-receives the key or device ID. Checkout is hosted, no payment credentials.
+The product is saved as a private draft. This Windows evaluation candidate pins
+the product ID in developer-controlled configuration, but disables live
+checkout and device activation until the listing and production integration
+are approved. The renderer cannot change the product ID or enable live sales.
 
-No published listing ID was provided. src/commercial-config.json intentionally
-has an empty productId; purchase and activation fail closed. The config may
-be filled only in a new developer build after actual listing verification.
-No server endpoints were invented. The inspected device API has no anonymous
-trial issuance route. The client has a local encrypted trial for test use;
-the production one-trial-per-device or account policy requires a separately
-implemented Bambodia server entitlement (signed, expiring grant, server UTC,
-device/account binding, rate limiting, privacy/abuse controls). No server
-migration or production transaction has been performed.
+The seven-day local evaluation, expiration lock, and retention of existing
+media are unchanged. The production server-authoritative trial, live checkout,
+license issuance, activation, validation, revocation, and deactivation must be
+verified privately before a paid release. No payment credentials or signing
+secrets belong in source control.
 
-Test with a real configured listing: payment receipt → issuance → activation,
-wrong-product, revoked/refunded, expired, invalid key, device-limit, deactivation,
-reactivation, time and network behavior. Use an authorized QA account and key;
-never commit credentials.
+Use authorized staging accounts and test licenses. Never charge a real
+customer or enable automatic installation during evaluation QA.
