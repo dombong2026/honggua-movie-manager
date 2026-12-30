@@ -1,0 +1,17 @@
+Honggua Movie Manager — source and provenance
+Copyright 2026 Ton Samith (https://tonsamith.com)
+Version 0.0.1 — 2026-12-30
+
+This authorized-media desktop application is independently implemented. The workflow
+was inspired by https://github.com/zhenyong97/hongguo-downloader (GPL-3.0),
+whose NOTICE credits https://github.com/327044572/hongguo-downloader (GPL-3.0).
+No upstream source, proprietary platform assets, decryption code, or research tools
+are distributed in this clean implementation. Upstream authors retain their rights.
+The application is distributed in its entirety under GPL-3.0-only; the original
+copyright notices for any third-party components remain applicable.
+
+Corresponding source: https://github.com/dombong2026/honggua-movie-manager
+including the build scripts, test scripts, and package lock file.
+Commercial distribution must preserve GPL rights. Bambodia checkout and desktop
+entitlement verification apply only to separate optional services; they do not
+restrict running, modifying, or redistributing this GPL application.

@@ -1,0 +1,64 @@
+{
+  "name": "honggua-movie-manager",
+  "version": "0.0.1",
+  "description": "Bilingual desktop manager for authorized movies and episodes",
+  "author": "Ton Samith",
+  "homepage": "https://tonsamith.com",
+  "license": "GPL-3.0-only",
+  "main": "src/main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js && node --check src/i18n.js && npm test",
+    "build:win": "electron-builder --win nsis --x64",
+    "build:dir": "electron-builder --dir",
+    "test:ui": "node test/ui-smoke.cjs",
+    "test:desktop": "node test/desktop-smoke.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "playwright": "1.62.1"
+  },
+  "build": {
+    "appId": "com.tonsamith.hongguamoviemanager",
+    "productName": "Honggua Movie Manager",
+    "artifactName": "Honggua-Movie-Manager-Setup-${version}.${ext}",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "LICENSE",
+      "NOTICE",
+      "THIRD-PARTY-NOTICES.md",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Honggua Movie Manager"
+    },
+    "extraFiles": [
+      "LICENSE",
+      "NOTICE",
+      "THIRD-PARTY-NOTICES.md"
+    ]
+  }
+}

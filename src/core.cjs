@@ -1,0 +1,128 @@
+'use strict';
+const fs = require('node:fs');
+const fsp = fs.promises;
+const path = require('node:path');
+const crypto = require('node:crypto');
+const https = require('node:https');
+const dns = require('node:dns');
+const net = require('node:net');
+const { pipeline } = require('node:stream/promises');
+const { Transform, Readable } = require('node:stream');
+const { spawn } = require('node:child_process');
+const MEDIA = new Set(['.mp4','.m4v','.mov','.webm','.mkv','.avi','.mp3','.wav','.ogg']);
+const MAX_BYTES = 20 * 1024**3;
+const INITIAL = {language:'en', theme:'dark', concurrency:3, directory:'', media:[], jobs:[], productId:''};
+const fail = code => {throw Object.assign(new Error(code),{code});};
+const safeName = name => String(name||'Media').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,100)||'Media';
+function validMedia(file){return MEDIA.has(path.extname(file).toLowerCase());}
+function parseMediaUrl(raw){
+  let u; try{u=new URL(raw)}catch{fail('INVALID_URL')}
+  if(u.protocol!=='https:'||u.username||u.password||u.port&&u.port!=='443'||u.hash||!validMedia(u.pathname)||net.isIP(u.hostname.replace(/^\[|\]$/g,''))||u.hostname==='localhost'||u.hostname.endsWith('.local')||!u.hostname.includes('.')) fail('INVALID_URL');
+  return u;
+}
+const blocked = new net.BlockList();
+for(const [ip,prefix] of [['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],['127.0.0.0',8],['169.254.0.0',16],['172.16.0.0',12],['192.0.0.0',24],['192.0.2.0',24],['192.168.0.0',16],['198.18.0.0',15],['198.51.100.0',24],['203.0.113.0',24],['224.0.0.0',4],['240.0.0.0',4]])blocked.addSubnet(ip,prefix,'ipv4');
+function publicLookup(host, opts, cb){
+  // IPv4 only; bind the checked address to the actual TLS connection.
+  dns.lookup(host,{family:4,all:true},(err,answers)=>{
+    if(err)return cb(err);
+    const ok=answers.filter(a=>!blocked.check(a.address,'ipv4'));
+    if(!ok.length)return cb(Object.assign(new Error('PRIVATE_ADDRESS'),{code:'PRIVATE_ADDRESS'}));
+    return opts?.all?cb(null,ok):cb(null,ok[0].address,4);
+  });
+}
+function parseProductId(value){if(!/^\d{9}$/.test(value))fail('INVALID_PRODUCT');return value;}
+function validateLicenseKey(key){if(!/^BAM-[A-F0-9]{48}$/.test(key))fail('INVALID_LICENSE');return key;}
+function parseState(raw){
+  const data={...INITIAL,...raw};
+  data.language=['en','km'].includes(data.language)?data.language:'en';
+  data.theme=['dark','light'].includes(data.theme)?data.theme:'dark';
+  data.concurrency=Math.max(1,Math.min(5,Math.trunc(Number(data.concurrency)||3)));
+  data.media=Array.isArray(data.media)?data.media:[];
+  data.jobs=Array.isArray(data.jobs)?data.jobs.map(j=>['running','queued'].includes(j.status)?{...j,status:'paused'}:j):[];
+  return data;
+}
+class Store{
+  constructor(file){this.file=file;this.state=parseState({});try{this.state=parseState(JSON.parse(fs.readFileSync(file,'utf8')))}catch(e){if(e.code!=='ENOENT' && fs.existsSync(file)){fs.copyFileSync(file,file+'.corrupt-'+Date.now())}}}
+  save(){fs.mkdirSync(path.dirname(this.file),{recursive:true});const t=this.file+'.tmp';fs.writeFileSync(t,JSON.stringify(this.state,null,2),{mode:0o600});fs.renameSync(t,this.file);}
+}
+function requestMedia(u,signal,request=https.get){
+  return new Promise((resolve,reject)=>{
+    const req=request(u,{signal,lookup:publicLookup,autoSelectFamily:false,headers:{'Accept':'video/*,audio/*,application/octet-stream'}},res=>{
+      if(res.statusCode!==200){res.destroy();return reject(Object.assign(new Error('HTTP_ERROR'),{code:'HTTP_ERROR'}))}
+      const type=String(res.headers['content-type']||'').split(';')[0].trim().toLowerCase();
+      if(!/^(video|audio)\//.test(type)&&type!=='application/octet-stream'){res.destroy();return reject(Object.assign(new Error('INVALID_MEDIA'),{code:'INVALID_MEDIA'}))}
+      const n=Number(res.headers['content-length']||0);
+      if(!Number.isFinite(n)||n<0||n>MAX_BYTES){res.destroy();return reject(Object.assign(new Error('TOO_LARGE'),{code:'TOO_LARGE'}))}
+      resolve({stream:res,total:n});
+    });
+    req.on('error',reject);req.setTimeout(30000,()=>req.destroy(new Error('TIMEOUT')));
+  });
+}
+async function downloadMedia({url,file,signal,onProgress},request=requestMedia){
+  const u=parseMediaUrl(url);const tmp=file+'.part';
+  let count=0,last=0;await fsp.mkdir(path.dirname(file),{recursive:true});
+  // Exclusive temporary file prevents overwriting a previously existing file.
+  const handle=await fsp.open(tmp,'wx',0o600);
+  try{
+    const {stream,total}=await request(u,signal);
+    const meter=new Transform({transform(chunk,enc,cb){count+=chunk.length;if(count>MAX_BYTES){return cb(new Error('TOO_LARGE'))}if(Date.now()-last>200){last=Date.now();onProgress(count,total)}cb(null,chunk)}});
+    await pipeline(stream,meter,handle.createWriteStream({autoClose:true}),{signal});
+    if(count===0||total&&count!==total)fail('INCOMPLETE');
+    await handle.close();
+    await fsp.link(tmp,file);await fsp.unlink(tmp);onProgress(count,total||count);
+    return count;
+  }catch(e){await handle.close().catch(()=>{});await fsp.rm(tmp,{force:true}).catch(()=>{});throw e;}
+}
+function run(bin,args){
+  return new Promise((resolve,reject)=>{
+    const p=spawn(bin,args,{windowsHide:true,stdio:['ignore','ignore','pipe']});let log='';
+    p.stderr.on('data',d=>{log=(log+d.toString()).slice(-4000)});
+    p.on('error',()=>reject(Object.assign(new Error('FFMPEG_UNAVAILABLE'),{code:'FFMPEG_UNAVAILABLE'})));
+    p.on('close',code=>code===0?resolve():reject(Object.assign(new Error('MERGE_FAILED'),{code:'MERGE_FAILED'})));
+  });
+}
+async function mergeMedia(files,output,mode,bin='ffmpeg'){
+  if(files.length<2||files.length>1000||files.some(f=>!validMedia(f)||/[\r\n]/.test(f)))fail('INVALID_SELECTION');
+  if(path.extname(output).toLowerCase()!=='.mp4'||files.includes(output))fail('INVALID_SELECTION');
+  const dir=await fsp.mkdtemp(path.join(require('node:os').tmpdir(),'honggua-'));
+  const list=path.join(dir,'concat.txt');const out=path.join(path.dirname(output),'.honggua-'+crypto.randomUUID()+'.mp4');
+  try{
+    await fsp.writeFile(list,files.map(f=>"file '"+f.replace(/'/g,"'\\''")+"'").join('\n'));
+    await run(bin,['-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','file','-f','concat','-safe','0','-i',list,...(mode==='convert'?['-c:v','libx264','-c:a','aac']:['-c','copy']),'-movflags','+faststart','-n',out]);
+    const stat=await fsp.stat(out);if(!stat.size)fail('MERGE_FAILED');
+    await fsp.link(out,output);return stat.size;
+  }finally{await fsp.rm(dir,{recursive:true,force:true});await fsp.rm(out,{force:true}).catch(()=>{});}
+}
+
+const types={'.mp4':'video/mp4','.m4v':'video/mp4','.mov':'video/quicktime','.webm':'video/webm','.mkv':'video/x-matroska','.avi':'video/x-msvideo','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg'};
+async function mediaResponse(file,request){
+  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});
+  const stat=await fsp.stat(file);
+  if(!stat.isFile()||!validMedia(file))return new Response(null,{status:404});
+  const size=stat.size, headers={'Content-Type':types[path.extname(file).toLowerCase()],'Accept-Ranges':'bytes','Cache-Control':'no-store'};
+  const range=request.headers.get('range');
+  let start=0,end=size-1,status=200;
+  if(range){
+    const m=/^bytes=(\d*)-(\d*)$/.exec(range);
+    if(!m||!m[1]&&!m[2]||size===0)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+    if(!m[1]){start=Math.max(0,size-Number(m[2]));}else{start=Number(m[1]);if(m[2])end=Math.min(end,Number(m[2]));}
+    if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=size)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+    status=206;headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
+  }
+  headers['Content-Length']=String(Math.max(0,end-start+1));
+  return new Response(request.method==='HEAD'||!size?null:Readable.toWeb(fs.createReadStream(file,{start,end})),{status,headers});
+}
+
+const BAMBODIA='https://bambodia.com';
+function licenseHeaders(productId,key,device){parseProductId(productId);validateLicenseKey(key);if(!/^[a-f0-9]{64}$/.test(device))fail('INVALID_DEVICE');return {'Authorization':'Bearer '+key,'X-Bambodia-Product':productId,'X-Bambodia-Installation-Key':device,'Accept':'application/json','Content-Type':'application/json'};}
+async function licenseRequest(action,productId,key,device,fetcher=fetch){
+  if(!['activate','validate','deactivate'].includes(action))fail('INVALID_ACTION');
+  let response;try{response=await fetcher(BAMBODIA+'/api/v1/licenses/device/'+action,{method:'POST',headers:licenseHeaders(productId,key,device),body:'{}',redirect:'error',signal:AbortSignal.timeout(12000)});}catch(e){if(e.code)throw e;fail('LICENSE_NETWORK')}
+  if(!response.ok)fail(response.status===403?'LICENSE_REJECTED':'LICENSE_NETWORK');
+  const data=await response.json().catch(()=>null);
+  const expected={activate:'activated',validate:'active',deactivate:'deactivated'}[action];
+  if(data?.valid!==true||data?.status!==expected||action!=='deactivate'&&String(data.product_id)!==productId)fail('LICENSE_REJECTED');
+  return {status:data.status,tier:typeof data.tier==='string'?data.tier:'',checkedAt:new Date().toISOString()};
+}
+module.exports={MEDIA,MAX_BYTES,INITIAL,Store,parseState,safeName,validMedia,parseMediaUrl,publicLookup,downloadMedia,mergeMedia,mediaResponse,parseProductId,validateLicenseKey,licenseHeaders,licenseRequest,BAMBODIA,fail};
