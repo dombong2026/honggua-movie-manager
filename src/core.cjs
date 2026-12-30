@@ -11,7 +11,7 @@ const { Transform, Readable } = require('node:stream');
 const { spawn } = require('node:child_process');
 const MEDIA = new Set(['.mp4','.m4v','.mov','.webm','.mkv','.avi','.mp3','.wav','.ogg']);
 const MAX_BYTES = 20 * 1024**3;
-const INITIAL = {language:'en', theme:'dark', concurrency:3, directory:'', media:[], jobs:[], productId:''};
+const INITIAL = {language:'en', theme:'light', concurrency:3, directory:'', media:[], jobs:[], collections:[], merges:[], nameFormat:'{title} {episode}', productId:''};
 const fail = code => {throw Object.assign(new Error(code),{code});};
 const safeName = name => String(name||'Media').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,100)||'Media';
 function validMedia(file){return MEDIA.has(path.extname(file).toLowerCase());}
@@ -37,8 +37,10 @@ function parseState(raw){
   const data={...INITIAL,...raw};
   data.language=['en','km'].includes(data.language)?data.language:'en';
   data.theme=['dark','light'].includes(data.theme)?data.theme:'dark';
-  data.concurrency=Math.max(1,Math.min(5,Math.trunc(Number(data.concurrency)||3)));
+  data.concurrency=Math.max(1,Math.min(10,Math.trunc(Number(data.concurrency)||3)));
   data.media=Array.isArray(data.media)?data.media:[];
+  data.collections=Array.isArray(data.collections)?data.collections:[];
+  data.merges=Array.isArray(data.merges)?data.merges.map(m=>m.status==='running'?{...m,status:'failed'}:m):[];
   data.jobs=Array.isArray(data.jobs)?data.jobs.map(j=>['running','queued'].includes(j.status)?{...j,status:'paused'}:j):[];
   return data;
 }
@@ -74,9 +76,9 @@ async function downloadMedia({url,file,signal,onProgress},request=requestMedia){
     return count;
   }catch(e){await handle.close().catch(()=>{});await fsp.rm(tmp,{force:true}).catch(()=>{});throw e;}
 }
-function run(bin,args){
+function run(bin,args,signal){
   return new Promise((resolve,reject)=>{
-    const p=spawn(bin,args,{windowsHide:true,stdio:['ignore','ignore','pipe']});let log='';
+    const p=spawn(bin,args,{windowsHide:true,stdio:['ignore','ignore','pipe'],signal});let log='';
     p.stderr.on('data',d=>{log=(log+d.toString()).slice(-4000)});
     p.on('error',()=>reject(Object.assign(new Error('FFMPEG_UNAVAILABLE'),{code:'FFMPEG_UNAVAILABLE'})));
     p.on('close',code=>code===0?resolve():reject(Object.assign(new Error('MERGE_FAILED'),{code:'MERGE_FAILED'})));
@@ -93,6 +95,18 @@ async function mergeMedia(files,output,mode,bin='ffmpeg'){
     const stat=await fsp.stat(out);if(!stat.size)fail('MERGE_FAILED');
     await fsp.link(out,output);return stat.size;
   }finally{await fsp.rm(dir,{recursive:true,force:true});await fsp.rm(out,{force:true}).catch(()=>{});}
+}
+
+
+async function transcodeMedia(file,output,bin='ffmpeg'){
+  if(!validMedia(file)||path.extname(output).toLowerCase()!=='.mp4')fail('INVALID_SELECTION');
+  const out=path.join(path.dirname(output),'.honggua-'+crypto.randomUUID()+'.mp4');
+  try{
+    await run(bin,['-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','file','-i',file,'-c:v','libx264','-c:a','aac','-movflags','+faststart','-n',out]);
+    if(!(await fsp.stat(out)).size)fail('MERGE_FAILED');
+    await fsp.link(out,output);
+    return output;
+  }finally{await fsp.rm(out,{force:true}).catch(()=>{});}
 }
 
 const types={'.mp4':'video/mp4','.m4v':'video/mp4','.mov':'video/quicktime','.webm':'video/webm','.mkv':'video/x-matroska','.avi':'video/x-msvideo','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg'};
@@ -125,4 +139,4 @@ async function licenseRequest(action,productId,key,device,fetcher=fetch){
   if(data?.valid!==true||data?.status!==expected||action!=='deactivate'&&String(data.product_id)!==productId)fail('LICENSE_REJECTED');
   return {status:data.status,tier:typeof data.tier==='string'?data.tier:'',checkedAt:new Date().toISOString()};
 }
-module.exports={MEDIA,MAX_BYTES,INITIAL,Store,parseState,safeName,validMedia,parseMediaUrl,publicLookup,downloadMedia,mergeMedia,mediaResponse,parseProductId,validateLicenseKey,licenseHeaders,licenseRequest,BAMBODIA,fail};
+module.exports={MEDIA,MAX_BYTES,INITIAL,Store,parseState,safeName,validMedia,parseMediaUrl,publicLookup,downloadMedia,mergeMedia,transcodeMedia,mediaResponse,parseProductId,validateLicenseKey,licenseHeaders,licenseRequest,BAMBODIA,fail};

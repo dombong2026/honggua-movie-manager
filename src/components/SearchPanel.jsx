@@ -1,0 +1,4 @@
+import React,{useState} from 'react';
+import {useApp,Cover,collectionName} from '../context';
+import {Search} from './icons';
+export default function SearchPanel({choose}){const {state,t}=useApp(),[q,setQ]=useState('');const rows=state.collections.filter(c=>collectionName(c,t).toLowerCase().includes(q.toLowerCase()));return <><div className="search-field"><Search/><input aria-label={t('searchCollections')} placeholder={t('searchCollections')} value={q} onChange={e=>setQ(e.target.value)}/></div><div className="search-grid">{rows.map(c=><button className="search-card" key={c.id} onClick={()=>choose(c.id)}><Cover className="search-cover"/><div className="search-card-body"><div className="search-card-title">{collectionName(c,t)}</div><small>{c.episodes.length} {t('episodes')}</small></div></button>)}</div>{!rows.length&&<p className="muted">{t('noCollections')}</p>}</>}

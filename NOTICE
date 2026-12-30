@@ -1,17 +1,25 @@
 Honggua Movie Manager — source and provenance
-Copyright 2026 Ton Samith (https://tonsamith.com)
-Version 0.0.1 — 2026-12-30
+Modifications copyright 2026 Ton Samith (https://tonsamith.com)
+Version 0.0.1 — modifications made 2026-12-30 to 2026-12-31
 
-This authorized-media desktop application is independently implemented. The workflow
-was inspired by https://github.com/zhenyong97/hongguo-downloader (GPL-3.0),
-whose NOTICE credits https://github.com/327044572/hongguo-downloader (GPL-3.0).
-No upstream source, proprietary platform assets, decryption code, or research tools
-are distributed in this clean implementation. Upstream authors retain their rights.
-The application is distributed in its entirety under GPL-3.0-only; the original
-copyright notices for any third-party components remain applicable.
+This is a modified authorized-media edition of hongguo-downloader
+(https://github.com/zhenyong97/hongguo-downloader), GPL-3.0.
+The upstream NOTICE credits https://github.com/327044572/hongguo-downloader.
+All original copyright notices remain applicable. Original NOTICE and
+THIRD-PARTY-NOTICES are preserved verbatim in docs/upstream and included
+with packaged binaries. See docs/UPSTREAM-MIGRATION.md for exact provenance.
 
-Corresponding source: https://github.com/dombong2026/honggua-movie-manager
-including the build scripts, test scripts, and package lock file.
-Commercial distribution must preserve GPL rights. Bambodia checkout and desktop
-entitlement verification apply only to separate optional services; they do not
-restrict running, modifying, or redistributing this GPL application.
+The original layout stylesheet, five component stylesheets, React entry point
+and line icon source are retained. React screen markup and general episode
+selection/formatting behavior have been adapted to the authorized-media engine,
+translated into English and Khmer, and extended with Bambodia checkout and
+optional service entitlements. Protected-platform extraction, decryption and
+artificial engagement features are omitted. No third-party movie assets bundled.
+
+The combined application is distributed under GPL-3.0-only. The license text
+is unmodified. Corresponding source, including build scripts, dependency lock
+and tests: https://github.com/dombong2026/honggua-movie-manager
+
+Bambodia payments and account entitlements apply only to separate optional
+services. They do not restrict users' rights to run, modify, distribute, or
+obtain the corresponding source of the GPL application.

@@ -10,16 +10,23 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
-    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js && node --check src/i18n.js && npm test",
-    "build:win": "electron-builder --win nsis --x64",
-    "build:dir": "electron-builder --dir",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/catalog.cjs && npm run build:ui && npm test",
+    "build:win": "npm run build:ui && electron-builder --win nsis --x64",
+    "build:dir": "npm run build:ui && electron-builder --dir",
     "test:ui": "node test/ui-smoke.cjs",
-    "test:desktop": "node test/desktop-smoke.cjs"
+    "test:desktop": "node test/desktop-smoke.cjs",
+    "build:ui": "node scripts/build-ui.cjs",
+    "prestart": "npm run build:ui",
+    "build:portable": "npm run build:ui && electron-builder --win portable --x64 --publish never",
+    "build:zip": "npm run build:ui && electron-builder --win zip --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.8.3",
     "electron-builder": "26.18.0",
-    "playwright": "1.62.1"
+    "playwright": "1.62.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "esbuild": "0.28.2"
   },
   "build": {
     "appId": "com.tonsamith.hongguamoviemanager",
@@ -31,7 +38,8 @@
       "LICENSE",
       "NOTICE",
       "THIRD-PARTY-NOTICES.md",
-      "package.json"
+      "package.json",
+      "dist-react/**/*"
     ],
     "directories": {
       "output": "dist"
@@ -62,6 +70,26 @@
       {
         "from": "assets/fonts/OFL.txt",
         "to": "Noto-Sans-Khmer-OFL.txt"
+      },
+      {
+        "from": "docs/upstream/NOTICE.original",
+        "to": "UPSTREAM-NOTICE.txt"
+      },
+      {
+        "from": "docs/upstream/THIRD-PARTY-NOTICES.original.md",
+        "to": "UPSTREAM-THIRD-PARTY-NOTICES.md"
+      },
+      {
+        "from": "docs/licenses/react-MIT.txt",
+        "to": "react-MIT.txt"
+      },
+      {
+        "from": "docs/licenses/react-dom-MIT.txt",
+        "to": "react-dom-MIT.txt"
+      },
+      {
+        "from": "docs/licenses/scheduler-MIT.txt",
+        "to": "scheduler-MIT.txt"
       }
     ]
   },

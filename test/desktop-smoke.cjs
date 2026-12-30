@@ -7,7 +7,7 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
    const r=spawnSync('ffmpeg',['-nostdin','-loglevel','error','-f','lavfi','-i','color=c=blue:s=128x96:d=2:r=24','-c:v','libx264','-pix_fmt','yuv420p',clip]);assert.equal(r.status,0,r.stderr?.toString());
    instance=await electron.launch({args:[path.resolve('.'),'--user-data-dir='+dir,...(process.platform==='linux'?['--no-sandbox','--ozone-platform=headless','--disable-gpu']:[])],executablePath:require('electron'),timeout:30000});
    const page=await instance.firstWindow();let errors=[];page.on('pageerror',e=>errors.push(String(e)));
-   await page.getByRole('heading',{name:'Library',exact:true}).waitFor({timeout:20000});
+   await page.getByRole('heading',{name:'Browse',exact:true}).waitFor({timeout:20000});
    assert.equal(await page.evaluate(()=>typeof window.require),'undefined');
    assert.equal(await page.evaluate(()=>typeof window.honggua.importMedia),'function');
    await instance.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]})},clip);
