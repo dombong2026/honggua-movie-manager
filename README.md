@@ -50,7 +50,7 @@ The GPL application remains usable without purchase or activation. Activation on
 
 ## Release status | ស្ថានភាពចេញផ្សាយ
 
-v0.0.1 is a development candidate. CI builds a Windows installer and stores it as a test artifact only after checks. No automatic publication or unsigned auto-updater is enabled. Release requires target Windows installer QA, signing and verification of the actual Bambodia listing.
+v0.0.1 is a development candidate. CI audits the pinned dependency tree, builds a Windows installer and stores it as a test artifact only after checks. No automatic publication or unsigned auto-updater is enabled. Release requires target Windows installer QA, signing and verification of the actual Bambodia listing.
 
 ## License | អាជ្ញាបណ្ណ
 

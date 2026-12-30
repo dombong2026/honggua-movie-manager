@@ -6,3 +6,5 @@
 - FFmpeg: https://ffmpeg.org/ — separately installed, invoked through its command-line interface. No FFmpeg binary is bundled. If distributions include FFmpeg, comply with the exact build's license and corresponding-source obligations.
 
 The complete dependency versions are pinned in package-lock.json. Original upstream attribution is recorded in NOTICE. No motion-picture assets or audio tracks are bundled.
+
+- Noto Sans Khmer (SIL Open Font License 1.1): https://github.com/notofonts/khmer — unmodified font files; license and copyright in assets/fonts/OFL.txt.

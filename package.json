@@ -58,7 +58,16 @@
     "extraFiles": [
       "LICENSE",
       "NOTICE",
-      "THIRD-PARTY-NOTICES.md"
+      "THIRD-PARTY-NOTICES.md",
+      {
+        "from": "assets/fonts/OFL.txt",
+        "to": "Noto-Sans-Khmer-OFL.txt"
+      }
     ]
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.8": "11.0.31",
+    "semver@>=7 <7.8.6": "7.8.6",
+    "tar": "8.2.3"
   }
 }
