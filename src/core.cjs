@@ -119,10 +119,10 @@ function licenseHeaders(productId,key,device){parseProductId(productId);validate
 async function licenseRequest(action,productId,key,device,fetcher=fetch){
   if(!['activate','validate','deactivate'].includes(action))fail('INVALID_ACTION');
   let response;try{response=await fetcher(BAMBODIA+'/api/v1/licenses/device/'+action,{method:'POST',headers:licenseHeaders(productId,key,device),body:'{}',redirect:'error',signal:AbortSignal.timeout(12000)});}catch(e){if(e.code)throw e;fail('LICENSE_NETWORK')}
-  if(!response.ok)fail(response.status===403?'LICENSE_REJECTED':'LICENSE_NETWORK');
+  if(!response.ok)fail([400,401,403,404,422].includes(response.status)?'LICENSE_REJECTED':'LICENSE_NETWORK');
   const data=await response.json().catch(()=>null);
   const expected={activate:'activated',validate:'active',deactivate:'deactivated'}[action];
   if(data?.valid!==true||data?.status!==expected||action!=='deactivate'&&String(data.product_id)!==productId)fail('LICENSE_REJECTED');
-  return {status:data.status,tier:typeof data.tier==='string'?data.tier:'',checkedAt:new Date().toISOString()};
+  const seconds=Number(data.check_again_after_seconds);if(action!=='deactivate'&&(!Number.isFinite(seconds)||seconds<=0))fail('LICENSE_REJECTED');return {status:data.status,tier:typeof data.tier==='string'?data.tier:'',checkAgainSeconds:action==='deactivate'?0:Math.min(21600,Math.floor(seconds)),checkedAt:new Date().toISOString()};
 }
 module.exports={MEDIA,MAX_BYTES,INITIAL,Store,parseState,safeName,validMedia,parseMediaUrl,publicLookup,downloadMedia,mergeMedia,mediaResponse,parseProductId,validateLicenseKey,licenseHeaders,licenseRequest,BAMBODIA,fail};

@@ -1,36 +1,34 @@
-# Bambodia integration
+# Bambodia integration — commercial edition
 
-The existing Laravel source was inspected on 2026-12-30:
-- `routes/web.php`: GET /account/orders/new/{listing}, /account/orders, /account/licenses.
-- `routes/api.php`: POST /api/v1/licenses/device/{activate,validate,deactivate}.
-- `app/Http/Controllers/Api/ProductUpdateApiController.php`: request/response rules.
+Verified source contract in the owner's Bambodia Laravel repository,
+inspected 2026-12-31:
+- POST https://bambodia.com/api/v1/licenses/device/activate
+- POST https://bambodia.com/api/v1/licenses/device/validate
+- POST https://bambodia.com/api/v1/licenses/device/deactivate
+- Hosted checkout /account/orders/new/{product}, account orders and licenses.
 
-The only API origin is https://bambodia.com. Device requests require:
-- Authorization: Bearer BAM- followed by 48 uppercase hex digits
-- X-Bambodia-Product: official nine-digit product public ID
-- X-Bambodia-Installation-Key: randomly generated 64 lower-case hex characters
+Device API headers: Authorization Bearer BAM- plus 48 uppercase hexadecimal
+characters; X-Bambodia-Product (developer-configured nine-digit public ID);
+X-Bambodia-Installation-Key (persistent random 64-character hex ID).
+Activation/validation status must be activated/active, valid true, and the
+same product ID. Successful server response supplies check_again_after_seconds
+(21600 in inspected controller); commercial client caps this at six hours.
+Deactivation status must be deactivated. HTTP explicit rejection clears grants;
+network failures do not extend cached verified access. All network calls use
+TLS, no redirects, a fixed host and a bounded timeout. The renderer never
+receives the key or device ID. Checkout is hosted, no payment credentials.
 
-The main process makes the POST with TLS and redirects disabled. It checks valid,
-status and product ID (except deactivation, which does not return a product ID).
-A rejected or unavailable service is not reported as an active entitlement.
-Keys are not logged, added to URLs, or stored in the media database. The desktop
-app stores the key and random device secret in OS-encrypted storage; where
-encryption is unavailable the feature refuses activation. An ambiguous network
-failure retains the encrypted device credentials so validation/deactivation can
-be retried. No license gate applies to GPL media features.
+No published listing ID was provided. src/commercial-config.json intentionally
+has an empty productId; purchase and activation fail closed. The config may
+be filled only in a new developer build after actual listing verification.
+No server endpoints were invented. The inspected device API has no anonymous
+trial issuance route. The client has a local encrypted trial for test use;
+the production one-trial-per-device or account policy requires a separately
+implemented Bambodia server entitlement (signed, expiring grant, server UTC,
+device/account binding, rate limiting, privacy/abuse controls). No server
+migration or production transaction has been performed.
 
-## Production configuration and tests
-
-1. Bambodia administrator creates/publishes a real service listing associated with
-   Honggua Movie Manager and confirms the nine-digit public ID.
-2. Configure that ID in Marketplace and verify the hosted order page routes to
-   the correct listing. Bambodia controls actual enabled methods, fees, receipts
-   and refunds, including any available KHQR/Bakong/Baray/Stripe/bank transfer.
-3. Obtain an authorized test entitlement; activate, validate, deactivate, and
-   verify revoked, wrong-product, device-limit, timeout and network error behavior.
-4. Verify a real paid service is not recognized until the Bambodia server confirms
-   it. No payment webhook, settlement or secret handling occurs in the desktop client.
-5. Verify GPL features work without a key regardless of marketplace status.
-
-The automated tests use mock API responses. There has been no live transaction
-or production data change. No API secret, test license or product ID is committed.
+Test with a real configured listing: payment receipt → issuance → activation,
+wrong-product, revoked/refunded, expired, invalid key, device-limit, deactivation,
+reactivation, time and network behavior. Use an authorized QA account and key;
+never commit credentials.

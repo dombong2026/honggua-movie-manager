@@ -1,16 +1,16 @@
 {
-  "name": "honggua-movie-manager",
+  "name": "honggua-movie-manager-commercial",
   "version": "0.0.1",
-  "description": "Bilingual desktop manager for authorized movies and episodes",
+  "description": "Honggua Movie Manager Commercial — authorized media management",
   "author": "Ton Samith",
   "homepage": "https://tonsamith.com",
-  "license": "GPL-3.0-only",
+  "license": "UNLICENSED",
   "main": "src/main.cjs",
   "private": true,
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
-    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js && node --check src/i18n.js && npm test",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js && node --check src/i18n.js && node --check src/access.cjs && npm test",
     "build:win": "electron-builder --win nsis --x64",
     "build:dir": "electron-builder --dir",
     "test:ui": "node test/ui-smoke.cjs",
@@ -22,9 +22,9 @@
     "playwright": "1.62.1"
   },
   "build": {
-    "appId": "com.tonsamith.hongguamoviemanager",
-    "productName": "Honggua Movie Manager",
-    "artifactName": "Honggua-Movie-Manager-Setup-${version}.${ext}",
+    "appId": "com.tonsamith.hongguamoviemanager.commercial",
+    "productName": "Honggua Movie Manager Commercial",
+    "artifactName": "Honggua-Movie-Manager-Commercial-Setup-${version}.${ext}",
     "files": [
       "src/**/*",
       "assets/**/*",
@@ -53,7 +53,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Honggua Movie Manager"
+      "shortcutName": "Honggua Movie Manager Commercial",
+      "deleteAppDataOnUninstall": false
     },
     "extraFiles": [
       "LICENSE",

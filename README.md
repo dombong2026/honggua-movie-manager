@@ -1,32 +1,40 @@
-# Honggua Movie Manager v0.0.1
+# Honggua Movie Manager Commercial — v0.0.1
 
-**English | ខ្មែរ**
+**English | ខ្មែរ** · Ton Samith · [tonsamith.com](https://tonsamith.com) · [Bambodia](https://bambodia.com)
 
-A Windows desktop media manager for files you own or are authorized to download. Maintained by **Ton Samith** · [tonsamith.com](https://tonsamith.com) · [Bambodia](https://bambodia.com).
+An independently authored, Windows x64 commercial trialware edition for media
+you own or have permission to manage. This candidate is separate from the
+GPL edition on the main branch.
 
-កម្មវិធីកុំព្យូទ័រ Windows សម្រាប់គ្រប់គ្រងឯកសារមេឌៀដែលអ្នកជាម្ចាស់ ឬមានការអនុញ្ញាតឱ្យទាញយក។ អ្នកថែទាំ៖ **Ton Samith**។
+កម្មវិធីពាណិជ្ជកម្ម Windows 64-bit សម្រាប់គ្រប់គ្រងមេឌៀដែលអ្នកជាម្ចាស់ ឬមានការអនុញ្ញាត។
+កំណែនេះដាច់ដោយឡែកពីកំណែ GPL នៅសាខា main។
 
-## Features | មុខងារ
+## Access model | សិទ្ធិប្រើប្រាស់
+- Accept the bilingual candidate EULA to begin a seven-day (168-hour) trial.
+- During the trial: authorized local media import, searchable library,
+  batch public HTTPS downloads, queue pause/retry, local playback and
+  saved positions, ordered FFmpeg merging.
+- After trial: protected media operations are locked in the main process.
+  The user may still change language/theme, review terms, purchase and
+  activate a valid license, or open the existing download directory.
+- Bambodia handles account, checkout and paid license issuance; this
+  application never takes payment card details.
+- Paid activation is specific to the configured official product and random
+  installation ID. Verified access expires after at most six hours without a
+  new successful verification. An explicit server rejection revokes the grant.
+- Windows OS-encrypted trial and credentials persist across ordinary restarts
+  and uninstall/reinstall retaining application data. Two copies detect or
+  recover ordinary corruption. A high-water clock and monotonic elapsed time
+  deter ordinary clock rollback. They are NOT a tamper-proof server trial.
+- Expiration never deletes user media. Separate user-data directory and
+  app ID prevent interference with the GPL edition.
 
-- Local media import, search, library and storage statistics — នាំចូលមេឌៀ ស្វែងរក បណ្ណាល័យ និងស្ថិតិទំហំផ្ទុក។
-- Batch authorized direct HTTPS downloads with concurrency, pause, retry and progress — ទាញយកតំណ HTTPS ផ្ទាល់ជាក្រុម ផ្អាក បន្ត និងបង្ហាញវឌ្ឍនភាព។
-- Built-in local playback, playlist, next/previous and saved position — ចាក់មេឌៀ បញ្ជីចាក់ ចាក់បន្ត និងចងចាំទីតាំងចាក់។
-- FFmpeg fast concatenation and H.264 conversion for compatible clips — បញ្ចូលវីដេអូ និងបម្លែងទៅ H.264 សម្រាប់ឯកសារដែលសមគ្នា។
-- Catalog removal that preserves imported originals; explicit trash for owned downloads/exports — ដកធាតុពីបណ្ណាល័យដោយរក្សាឯកសារដើម និងផ្លាស់ឯកសារដែលបានទាញយកទៅធុងសំរាម។
-- English and Khmer interface, light and dark themes — ភាសាអង់គ្លេស និងខ្មែរ ជាមួយរូបរាងភ្លឺ និងងងឹត។
-- Browser-hosted Bambodia checkout and optional desktop service entitlement activation/verification — ទូទាត់តាម Bambodia និងផ្ទៀងផ្ទាត់សិទ្ធិសេវាបន្ថែម។
-
-This is an independently implemented authorized-media edition inspired by the upstream workflow. It does **not** include protected-platform browsing, decryption, scraping, key extraction, artificial engagement or repost automation. It is not affiliated with the original video platform. Media rights remain with the relevant owners.
-
-កម្មវិធីនេះត្រូវបានបង្កើតដោយឯករាជ្យសម្រាប់មេឌៀដែលមានការអនុញ្ញាត។ មិនមានមុខងាររំលងប្រព័ន្ធការពារ ទាញយកទិន្នន័យដោយគ្មានសិទ្ធិ ឬបង្កើនចំនួនទស្សនាសិប្បនិម្មិតទេ។
-
-## Development | ការអភិវឌ្ឍ
-
-Install Node.js 24 and npm. Install FFmpeg/FFprobe from a trusted distribution and put them on PATH, or set HONGGUA_FFMPEG to the absolute executable path.
+## Build & QA | ការបង្កើត និងធ្វើតេស្ត
+Install Node.js 24 and FFmpeg/FFprobe. FFmpeg is NOT bundled. Use trusted
+FFmpeg in PATH or HONGGUA_FFMPEG. Windows x64 is the target platform.
 
 ```sh
 npm ci
-npm start
 npm run check
 npx playwright install chromium
 npm run test:ui
@@ -34,24 +42,37 @@ npm run test:desktop
 npm run build:win -- --publish never
 ```
 
-ដំឡើង Node.js 24, npm និង FFmpeg/FFprobe ជាមុន។ ដំណើរការពាក្យបញ្ជាខាងលើ ដើម្បីសាកល្បង និងបង្កើតកម្មវិធីដំឡើងសម្រាប់ Windows x64។
+Tests use generated synthetic clips; activation tests model real contract
+responses without real charges or test credentials. Native QA uses a separate
+test launcher to control time; only on Linux it substitutes test encryption.
+Windows QA uses actual Electron OS encryption. The launcher is excluded
+from the installer; there is no production clock override/test unlock switch.
 
-- Desktop smoke test requires a usable graphical Electron runtime (or Linux headless Ozone with platform support).
-- Fast merge requires matching codecs/stream layouts; conversion requires compatible streams. The app does not overwrite an existing output.
-- Direct download must have a supported media extension, public HTTPS host and media response content type. Redirects and private network addresses are rejected. Paused jobs restart from the beginning. NTFS is recommended for the download directory.
-- FFmpeg is not bundled; it is installed separately. Browser codec availability varies by platform.
-- Application state is stored under Electron userData; activation credentials are handled separately with OS-backed encryption.
+## Commercial launch gates | លក្ខខណ្ឌចេញផ្សាយ
+**This candidate is not ready for commercial sale.** The developer must:
+1. Set the official Honggua Movie Manager Commercial nine-digit ID in
+   `src/commercial-config.json`. The desktop renderer cannot change the ID.
+2. Verify hosted checkout and live activate/validate/deactivate/revocation,
+   using authorized test licenses and the intended Bambodia plan.
+3. Deploy a server-authoritative trial entitlement policy if trials must
+   remain one-time across deliberately deleted profiles, clean OS installs
+   or cloned devices. The current offline trial is per retained OS profile.
+4. Obtain legal review of the bilingual candidate EULA, verify ownership of
+   original source and third-party license compliance, and complete checkout terms.
+5. Sign and test the Windows installer on the target hardware.
+6. Move commercial development to a private repository before sensitive
+   commercial source or configuration is added. The current branch is public
+   at the owner's express instruction; no keys, credentials or secrets are stored.
 
-## Bambodia
+No changes to the Bambodia production site or the GPL branch were performed.
+No release publication or auto-update is enabled.
 
-The app uses the existing verified API contract from the Bambodia Laravel repository, not a fabricated payment endpoint. Enter the actual nine-digit published listing ID in Marketplace, then use hosted checkout. Payment options are controlled by Bambodia. No card data or payment secret is processed by this desktop application.
-
-The GPL application remains usable without purchase or activation. Activation only verifies eligibility for optional separate services, not permission to run or redistribute this software. See [integration notes](docs/BAMBODIA.md). No live purchase or activation is claimed until tested against a published listing and authorized test license.
-
-## Release status | ស្ថានភាពចេញផ្សាយ
-
-v0.0.1 is a development candidate. CI audits the pinned dependency tree, builds a Windows installer and stores it as a test artifact only after checks. No automatic publication or unsigned auto-updater is enabled. Release requires target Windows installer QA, signing and verification of the actual Bambodia listing.
-
-## License | អាជ្ញាបណ្ណ
-
-GPL-3.0-only. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [third-party notices](THIRD-PARTY-NOTICES.md). GPL redistribution, modification, source availability and other rights are preserved. Paid optional services do not restrict those rights.
+## License and source provenance | អាជ្ញាបណ្ណ និងប្រភព
+The commercial edition uses independently authored pre-upstream application
+files from the project's prior original implementation (commit
+`dbefb34f93c1a55ae47d39180744d13a8f2edd1b`), not source copied from
+hongguo-downloader. Newly authored trial, access, UI and integration code
+is specific to this edition. The existing GPL grants cannot be revoked.
+See [LICENSE](LICENSE) (proposed proprietary EULA), [NOTICE](NOTICE), and
+[third-party notices](THIRD-PARTY-NOTICES.md). Existing public GPL copies
+and the main branch remain GPL; prior grants are not superseded.

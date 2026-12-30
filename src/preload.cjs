@@ -1,6 +1,9 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('honggua',{
   state:()=>ipcRenderer.invoke('state'),
+  agreement:()=>ipcRenderer.invoke('agreement'),
+  acceptAgreement:()=>ipcRenderer.invoke('accept-agreement'),
+  openDownloads:()=>ipcRenderer.invoke('open-downloads'),
   importMedia:()=>ipcRenderer.invoke('import'),
   queue:(rows,authorized)=>ipcRenderer.invoke('queue',rows,authorized),
   job:(id,action)=>ipcRenderer.invoke('job',id,action),
