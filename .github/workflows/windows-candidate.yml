@@ -45,6 +45,8 @@ jobs:
         run: npm run test:ui
       - name: Native Electron smoke QA
         run: npm run test:desktop
+      - name: Ensure evaluation-only build configuration
+        run: node -e "const c=require('./src/commercial-config.json'); if(c.productId) throw Error('This workflow is only for unconfigured evaluation candidates')"
       - name: Build unsigned NSIS candidate (no publication)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'

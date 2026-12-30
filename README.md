@@ -12,8 +12,9 @@ GPL edition on the main branch.
 ## Access model | សិទ្ធិប្រើប្រាស់
 - Accept the bilingual candidate EULA to begin a seven-day (168-hour) trial.
 - During the trial: authorized local media import, searchable library,
-  batch public HTTPS downloads, queue pause/retry, local playback and
-  saved positions, ordered FFmpeg merging.
+  folder scanning, collections/categories/episode numbers, watch status, filtered range selection,
+  batch public HTTPS downloads with filename presets, queue pause/retry, collection playback and
+  saved positions, ordered FFmpeg merging, MP4 conversion, processing history.
 - After trial: protected media operations are locked in the main process.
   The user may still change language/theme, review terms, purchase and
   activate a valid license, or open the existing download directory.
@@ -25,13 +26,13 @@ GPL edition on the main branch.
 - Windows OS-encrypted trial and credentials persist across ordinary restarts
   and uninstall/reinstall retaining application data. Two copies detect or
   recover ordinary corruption. A high-water clock and monotonic elapsed time
-  deter ordinary clock rollback. They are NOT a tamper-proof server trial.
+  deter ordinary clock rollback. They are NOT a tamper-proof server trial. The unconfigured QA candidate uses local evaluation state only.
 - Expiration never deletes user media. Separate user-data directory and
   app ID prevent interference with the GPL edition.
 
 ## Build & QA | ការបង្កើត និងធ្វើតេស្ត
 Install Node.js 24 and FFmpeg/FFprobe. FFmpeg is NOT bundled. Use trusted
-FFmpeg in PATH or HONGGUA_FFMPEG. Windows x64 is the target platform.
+FFmpeg in PATH or choose ffmpeg.exe in Settings. The app detects FFmpeg and links to its official download instructions. Windows x64 is the target platform.
 
 ```sh
 npm ci
@@ -54,9 +55,8 @@ from the installer; there is no production clock override/test unlock switch.
    `src/commercial-config.json`. The desktop renderer cannot change the ID.
 2. Verify hosted checkout and live activate/validate/deactivate/revocation,
    using authorized test licenses and the intended Bambodia plan.
-3. Deploy a server-authoritative trial entitlement policy if trials must
-   remain one-time across deliberately deleted profiles, clean OS installs
-   or cloned devices. The current offline trial is per retained OS profile.
+3. Complete server-authoritative trial deployment and verify reinstalls, expiry,
+   offline behavior, privacy and abuse controls in a private staging environment.
 4. Obtain legal review of the bilingual candidate EULA, verify ownership of
    original source and third-party license compliance, and complete checkout terms.
 5. Sign and test the Windows installer on the target hardware.
