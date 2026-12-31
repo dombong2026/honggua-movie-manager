@@ -45,13 +45,16 @@ jobs:
         run: npm run test:ui
       - name: Native Electron smoke QA
         run: npm run test:desktop
-      - name: Ensure evaluation-only build configuration
-        run: node -e "const c=require('./src/commercial-config.json'); if(c.productId !== '210372609' || c.marketplaceEnabled !== false) throw Error('This workflow is only for the pinned evaluation candidate with live sales disabled')"
+      - name: Ensure pinned integration QA configuration
+        run: node -e "const c=require('./src/commercial-config.json'); if(c.productId !== '210372609' || c.marketplaceEnabled !== true || c.releaseChannel !== 'integration-qa') throw Error('This workflow builds only the pinned integration QA candidate')"
+      - name: Credential-free live Bambodia route probe (not checkout QA)
+        continue-on-error: true
+        run: node test/live-probe.cjs
       - name: Build unsigned NSIS candidate (no publication)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run build:win -- --publish never
-      - name: Installer integrity, fresh trial activation and restart QA
+      - name: Installer integrity, fresh trial and simulated paid device flow QA
         shell: pwsh
         run: |
           $installer = Get-ChildItem dist/Honggua-Movie-Manager-Setup-0.0.1.exe
@@ -63,14 +66,14 @@ jobs:
           $exe = Join-Path $target 'Honggua Movie Manager.exe'
           if (!(Test-Path $exe)) { throw 'Installed executable missing' }
           npm run test:packaged -- "$exe"
-          if ($LASTEXITCODE -ne 0) { throw 'Installed application trial QA failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'Installed application trial or device flow QA failed' }
           $uninstaller = Get-ChildItem $target -Filter 'Uninstall*.exe' | Select-Object -First 1
           if (!$uninstaller) { throw 'Uninstaller missing' }
           $uninstall = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -PassThru -Wait
           if ($uninstall.ExitCode -ne 0) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: Honggua-Movie-Manager-v0.0.1-unsigned-test-candidate
+          name: Honggua-Movie-Manager-v0.0.1-unsigned-Bambodia-integration-QA
           path: |
             dist/Honggua-Movie-Manager-Setup-0.0.1.exe
             dist/SHA256.txt

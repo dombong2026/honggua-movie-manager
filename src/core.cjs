@@ -121,13 +121,29 @@ async function mediaResponse(file,request){
 
 const BAMBODIA='https://bambodia.com';
 function licenseHeaders(productId,key,device){parseProductId(productId);validateLicenseKey(key);if(!/^[a-f0-9]{64}$/.test(device))fail('INVALID_DEVICE');return {'Authorization':'Bearer '+key,'X-Bambodia-Product':productId,'X-Bambodia-Installation-Key':device,'Accept':'application/json','Content-Type':'application/json'};}
+function retryDelay(response){
+  const raw=response.headers?.get('retry-after');if(!raw)return 60000;
+  const n=/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-Date.now();
+  return Number.isFinite(n)?Math.min(900000,Math.max(1000,n)):60000;
+}
 async function licenseRequest(action,productId,key,device,fetcher=fetch){
   if(!['activate','validate','deactivate'].includes(action))fail('INVALID_ACTION');
-  let response;try{response=await fetcher(BAMBODIA+'/api/v1/licenses/device/'+action,{method:'POST',headers:licenseHeaders(productId,key,device),body:'{}',redirect:'error',signal:AbortSignal.timeout(12000)});}catch(e){if(e.code)throw e;fail('LICENSE_NETWORK')}
-  if(!response.ok)fail([400,401,403,404,422].includes(response.status)?'LICENSE_REJECTED':'LICENSE_NETWORK');
+  const headers=licenseHeaders(productId,key,device);
+  let response;try{response=await fetcher(BAMBODIA+'/api/v1/licenses/device/'+action,{method:'POST',headers,body:'{}',redirect:'error',signal:AbortSignal.timeout(12000)});}catch{fail('LICENSE_NETWORK')}
+  if(response.status!==200){
+    if([401,403].includes(response.status))fail('LICENSE_REJECTED');
+    if(response.status===409)fail('LICENSE_CONFLICT');
+    if([400,422].includes(response.status))fail('LICENSE_INVALID_REQUEST');
+    if(response.status===429)throw Object.assign(new Error('LICENSE_THROTTLED'),{code:'LICENSE_THROTTLED',retryAfterMs:retryDelay(response)});
+    fail('LICENSE_NETWORK');
+  }
   const data=await response.json().catch(()=>null);
   const expected={activate:'activated',validate:'active',deactivate:'deactivated'}[action];
-  if(data?.valid!==true||data?.status!==expected||action!=='deactivate'&&String(data.product_id)!==productId)fail('LICENSE_REJECTED');
-  const seconds=Number(data.check_again_after_seconds);if(action!=='deactivate'&&(!Number.isFinite(seconds)||seconds<=0))fail('LICENSE_REJECTED');return {status:data.status,tier:typeof data.tier==='string'?data.tier:'',checkAgainSeconds:action==='deactivate'?0:Math.min(21600,Math.floor(seconds)),checkedAt:new Date().toISOString()};
+  if(data?.valid!==true||data?.status!==expected)fail('LICENSE_RESPONSE_INVALID');
+  if(action==='deactivate')return {status:expected,checkAgainSeconds:0};
+  if(String(data.product_id)!==productId||!['regular','extended'].includes(data.tier))fail('LICENSE_RESPONSE_INVALID');
+  const seconds=data.check_again_after_seconds;
+  if(!Number.isSafeInteger(seconds)||seconds<=0)fail('LICENSE_RESPONSE_INVALID');
+  return {status:expected,tier:data.tier,checkAgainSeconds:Math.min(21600,seconds),checkedAt:new Date().toISOString()};
 }
 module.exports={MEDIA,MAX_BYTES,INITIAL,Store,parseState,safeName,validMedia,parseMediaUrl,publicLookup,downloadMedia,mergeMedia,transcodeMedia,mediaResponse,parseProductId,validateLicenseKey,licenseHeaders,licenseRequest,BAMBODIA,fail};

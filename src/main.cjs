@@ -16,7 +16,7 @@ const acquired=process.platform==='linux'?true:app.requestSingleInstanceLock();i
 protocol.registerSchemesAsPrivileged([{scheme:'honggua-media',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}}]);
 let win,store,access,quitting=false,running=new Map(),timer,lastAccess='',processing=new Set(),ffmpegInfo={available:false,version:''};
 const state=()=>store.state;
-const snapshot=()=>({...state(),ffmpegInfo:{available:ffmpegInfo.available,version:ffmpegInfo.version},jobs:state().jobs.map(({url,file,...j})=>j),media:state().media.map(({file,...m})=>({...m,available:fs.existsSync(file),stream:'honggua-media://local/'+m.id})),productId:config.productId,license:access.snapshot(),version:app.getVersion()});
+const snapshot=()=>({...state(),ffmpegInfo:{available:ffmpegInfo.available,version:ffmpegInfo.version},jobs:state().jobs.map(({url,file,...j})=>j),media:state().media.map(({file,...m})=>({...m,available:fs.existsSync(file),stream:'honggua-media://local/'+m.id})),productId:config.productId,releaseChannel:config.releaseChannel,license:access.snapshot(),version:app.getVersion()});
 function update(save=true){if(save)store.save();if(win&&!win.isDestroyed())win.webContents.send('changed',snapshot());}
 function locate(id){const m=state().media.find(m=>m.id===id);if(!m)C.fail('NOT_FOUND');return m;}
 function item(file,owned=false,title='',meta={}){return {...L.infer(file),...L.metadata(meta),id:crypto.randomUUID(),title:title||path.basename(file,path.extname(file)),file,owned,bytes:fs.statSync(file).size,seconds:0,addedAt:new Date().toISOString()};}

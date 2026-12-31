@@ -11,7 +11,7 @@ function fresh(now){return {version:1,agreement:null,trialStart:null,highWater:n
 function validRecord(r){
  return r?.version===1&&safeTime(r.highWater)&&(r.trialStart===null||safeTime(r.trialStart)&&r.trialStart<=r.highWater)&&
  (r.agreement===null||typeof r.agreement==='string')&&/^[a-f0-9]{64}$/.test(r.device||'')&&
- (r.credential===null||/^BAM-[A-F0-9]{48}$/.test(r.credential?.key||'')&&/^\d{9}$/.test(r.credential?.product||''))&&
+ (r.credential===null||/^BAM-[A-F0-9]{48}$/.test(r.credential?.key||'')&&/^\d{9}$/.test(r.credential?.product||'')&&(r.credential.pending===undefined||typeof r.credential.pending==='boolean'))&&
  (r.lease===null||safeTime(r.lease?.verifiedAt)&&safeTime(r.lease?.until)&&r.lease.until>=r.lease.verifiedAt&&r.lease.until-r.lease.verifiedAt<=MAX_LEASE_MS&&typeof r.lease.product==='string'&&r.lease.product===r.credential?.product);
 }
 function reconcile(records){
@@ -36,7 +36,7 @@ class EncryptedStore{
 }
 class AccessController{
  constructor({store,productId='',agreementVersion,request,wall=Date.now,monotonic=()=>performance.now()}){
-  this.store=store;this.productId=productId;this.agreementVersion=agreementVersion;this.request=request;this.wall=wall;this.monotonic=monotonic;this.bootWall=wall();this.bootMono=monotonic();this.record=null;this.failed=false;this.busy=false;this.lastSaved=0;this.nextCheck=0;
+  this.store=store;this.productId=productId;this.agreementVersion=agreementVersion;this.request=request;this.wall=wall;this.monotonic=monotonic;this.bootWall=wall();this.bootMono=monotonic();this.record=null;this.failed=false;this.busy=false;this.lastSaved=0;this.nextCheck=0;this.retryAt=0;
   try{this.record=store.load(this.bootWall);this.enforceTime();this.persist(true)}catch{this.failed=true}
  }
  enforceTime(){const wall=this.wall(),elapsed=Math.max(0,this.monotonic()-this.bootMono),effective=Math.floor(Math.max(wall,this.bootWall+elapsed,this.record?.highWater||0));const rollback=wall+CLOCK_TOLERANCE<Math.max(this.record?.highWater||0,this.bootWall+elapsed);if(this.record)this.record.highWater=effective;return {effective,rollback}}
@@ -46,31 +46,49 @@ class AccessController{
   const {effective,rollback}=this.enforceTime();this.persist();if(this.failed)return {status:'storage_error',allowed:false,productConfigured,daysRemaining:0,hasCredential:false};
   const r=this.record,until=r.trialStart===null?null:r.trialStart+TRIAL_MS,remaining=until===null?7:Math.max(0,Math.ceil((until-effective)/DAY));let status,allowed=false;
   const agreementAccepted=r.agreement===this.agreementVersion;
-  if(!agreementAccepted)status='agreement_required';else if(rollback)status='clock_error';else if(productConfigured&&r.credential?.product===this.productId&&r.lease?.product===this.productId&&r.lease.until>effective){status='licensed';allowed=true}
+  if(!agreementAccepted)status='agreement_required';else if(rollback)status='clock_error';else if(productConfigured&&r.credential?.product===this.productId&&r.credential.pending!==true&&r.lease?.product===this.productId&&r.lease.until>effective){status='licensed';allowed=true}
   else if(until!==null&&effective<until){status='trial';allowed=true}
   else status=r.credential?'license_check_required':'trial_expired';
-  return {status,allowed,productConfigured,daysRemaining:remaining,trialEndsAt:until,verifiedUntil:r.lease?.until||null,hasCredential:!!r.credential,agreementAccepted};
+  return {status,allowed,productConfigured,daysRemaining:remaining,trialEndsAt:until,verifiedUntil:r.lease?.until||null,hasCredential:!!r.credential,activationPending:r.credential?.pending===true,agreementAccepted};
  }
  accept(){if(this.failed||!this.record)err('ACCESS_STORAGE_ERROR');const {effective,rollback}=this.enforceTime();if(rollback)err('CLOCK_ERROR');this.record.agreement=this.agreementVersion;if(this.record.trialStart===null)this.record.trialStart=effective;this.persist(true);if(this.failed)err('ACCESS_STORAGE_ERROR');return this.snapshot()}
  requireAccess(){const s=this.snapshot();if(!s.allowed)err('ACCESS_REQUIRED');return s}
  async license(action,key){
-  if(!['activate','validate','deactivate'].includes(action))err('INVALID_ACTION');
+  if(!['activate','retry-activation','validate','deactivate'].includes(action))err('INVALID_ACTION');
   if(this.failed||!this.record)err('ACCESS_STORAGE_ERROR');if(this.busy)err('LICENSE_BUSY');const product=validateProduct(this.productId),r=this.record;
   if(r.agreement!==this.agreementVersion)err('AGREEMENT_REQUIRED');
   if(this.enforceTime().rollback)err('CLOCK_ERROR');
-  if(action==='activate'){key=keyValid(key);if(r.credential&&r.credential.key!==key)err('DEACTIVATE_FIRST');r.credential={key,product};this.persist(true);if(this.failed)err('ACCESS_STORAGE_ERROR')}
+  if(r.highWater<this.retryAt)err('LICENSE_THROTTLED');
+  if(action==='retry-activation'){if(r.credential?.pending!==true)err('LICENSE_UNCONFIGURED');key=r.credential.key;action='activate'}
+  if(action==='activate'){
+   key=keyValid(key);
+   if(r.credential&&r.credential.key!==key)err('DEACTIVATE_FIRST');
+   // Save before the call: a timeout may occur after Bambodia has occupied a slot.
+   // An ambiguous activation must be retried idempotently, not auto-validated.
+   if(!r.credential){r.credential={key,product,pending:true};r.lease=null;this.persist(true);if(this.failed)err('ACCESS_STORAGE_ERROR')}
+  }
   if(!r.credential||r.credential.product!==product)err('LICENSE_UNCONFIGURED');
+  if(action==='validate'&&r.credential.pending===true)err('ACTIVATION_PENDING');
   this.busy=true;
   try{
    const result=await this.request(action,product,r.credential.key,r.device);const {effective,rollback}=this.enforceTime();
    if(rollback)err('CLOCK_ERROR');
    if(action==='deactivate'){r.credential=null;r.lease=null;this.nextCheck=0}
-   else{const lease=Number(result?.checkAgainSeconds);if(!Number.isFinite(lease)||lease<=0)err('LICENSE_REJECTED');r.lease={product,verifiedAt:effective,until:effective+Math.min(MAX_LEASE_MS,Math.floor(lease*1000))};this.nextCheck=effective+Math.min(1800000,Math.max(60000,Math.floor(lease*500)))}
-   this.persist(true);if(this.failed)err('ACCESS_STORAGE_ERROR');return this.snapshot();
-  }catch(e){if(e?.code==='LICENSE_REJECTED'){r.lease=null;r.credential=null;this.nextCheck=0;this.persist(true)}else this.nextCheck=this.record.highWater+300000;throw e}
-  finally{this.busy=false}
+   else{const lease=Number(result?.checkAgainSeconds);if(!Number.isFinite(lease)||lease<=0)err('LICENSE_RESPONSE_INVALID');r.credential.pending=false;r.lease={product,verifiedAt:effective,until:effective+Math.min(MAX_LEASE_MS,Math.floor(lease*1000))};this.nextCheck=effective+Math.min(1800000,Math.max(1000,Math.floor(lease*500)))}
+   this.retryAt=0;this.persist(true);if(this.failed)err('ACCESS_STORAGE_ERROR');return this.snapshot();
+  }catch(e){
+   if(e?.code==='LICENSE_REJECTED'||(action==='activate'&&r.credential?.pending===true&&['LICENSE_CONFLICT','LICENSE_INVALID_REQUEST'].includes(e?.code))){
+    r.lease=null;r.credential=null;this.nextCheck=0;this.persist(true);
+   }else{
+    if(e?.code==='LICENSE_RESPONSE_INVALID'){r.lease=null;this.persist(true)}
+    const delay=e?.code==='LICENSE_THROTTLED'?Math.min(900000,Math.max(1000,e.retryAfterMs||60000)):0;
+    this.retryAt=delay?this.record.highWater+delay:0;
+    this.nextCheck=this.record.highWater+Math.max(300000,delay);
+   }
+   throw e;
+  }finally{this.busy=false}
  }
- shouldCheck(){const s=this.snapshot();return !this.failed&&!this.busy&&s.productConfigured&&s.hasCredential&&s.agreementAccepted&&s.status!=='clock_error'&&this.record.highWater>=this.nextCheck}
+ shouldCheck(){const s=this.snapshot();return !this.failed&&!this.busy&&s.productConfigured&&s.hasCredential&&!s.activationPending&&s.agreementAccepted&&s.status!=='clock_error'&&this.record.highWater>=this.nextCheck}
  flush(){if(this.record&&!this.failed){this.enforceTime();this.persist(true)}}
 }
 module.exports={EncryptedStore,AccessController,TRIAL_MS,MAX_LEASE_MS,DAY,validRecord,reconcile};

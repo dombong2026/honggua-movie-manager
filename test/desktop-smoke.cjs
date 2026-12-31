@@ -12,8 +12,11 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
  assert.match(await page.evaluate(()=>window.honggua.importMedia().then(()=>'',e=>e.message)),/ACCESS_REQUIRED/);
  await page.locator('#agree').check();await page.getByRole('button',{name:'Accept and start trial'}).click();
- await page.getByRole('heading',{name:'Library',exact:true}).waitFor();const trial=await page.evaluate(()=>window.honggua.state());assert.equal(trial.license.daysRemaining,7);assert.equal(trial.productId,'210372609');assert.equal(trial.license.productConfigured,false);assert.equal(await page.title(),'Honggua Movie Manager');assert.equal(await instance.evaluate(({app})=>app.getName()),'Honggua Movie Manager');
- assert.match(await page.evaluate(()=>window.honggua.marketplace('shop').then(()=>'',e=>e.message)),/PRODUCT_NOT_CONFIGURED/);assert.match(await page.evaluate(()=>window.honggua.license('activate','BAM-'+('A'.repeat(48))).then(()=>'',e=>e.message)),/PRODUCT_NOT_CONFIGURED/);
+ await page.getByRole('heading',{name:'Library',exact:true}).waitFor();const trial=await page.evaluate(()=>window.honggua.state());assert.equal(trial.license.daysRemaining,7);assert.equal(trial.productId,'210372609');assert.equal(trial.license.productConfigured,true);assert.equal(await page.title(),'Honggua Movie Manager');assert.equal(await instance.evaluate(({app})=>app.getName()),'Honggua Movie Manager');
+ await instance.evaluate(({shell})=>{shell.openExternal=async url=>{global.__hgmCheckoutUrl=url}});
+ await page.locator('#sidebar [data-action="nav:market"]').click();await page.getByRole('button',{name:'Purchase license'}).click();
+ assert.equal(await instance.evaluate(()=>global.__hgmCheckoutUrl),'https://bambodia.com/account/orders/new/210372609');
+ await page.locator('#sidebar [data-action="nav:library"]').click();
  await instance.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]})},clip);
  await page.getByRole('button',{name:'Import local files'}).click();await page.getByText('Authorized test clip',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Play',exact:true}).click();await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2,{timeout:20000});
@@ -37,5 +40,40 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  assert.equal(await page.evaluate(()=>window.honggua.settings({productId:'123456789'}).then(s=>s.productId)), '210372609');
  assert.equal(await page.evaluate(()=>window.honggua.state().then(s=>s.license.allowed)),false);await fs.access(clip);
  console.log('PASS: native Electron '+(process.platform==='win32'?'Windows OS-encrypted':'Linux test-encrypted')+' trial, IPC lock, local playback, Khmer settings, restart/expiration, product pinning and intact media');
+ // Real IPC/client/OS-storage path; only the HTTPS response is simulated.
+ await page.locator('.langbutton').click();await page.waitForFunction(()=>document.documentElement.lang==='en');
+ await instance.evaluate(()=>{global.__hgmFixture.mode='conflict'});
+ await page.locator('#license-key').fill('BAM-'+'A'.repeat(48));await page.getByRole('button',{name:'Activate license',exact:true}).click();
+ await page.getByRole('alert').filter({hasText:'no available device slot'}).waitFor();
+ assert.equal((await page.evaluate(()=>window.honggua.state())).license.hasCredential,false);
+ await instance.evaluate(()=>{global.__hgmFixture.mode='offline'});
+ await page.locator('#license-key').fill('BAM-'+'A'.repeat(48));await page.getByRole('button',{name:'Activate license',exact:true}).click();
+ await page.getByRole('button',{name:'Retry activation'}).waitFor();
+ assert.equal((await page.evaluate(()=>window.honggua.state())).license.activationPending,true);
+ assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
+ await instance.close();instance=null;
+ instance=await start(7*86400000+60000);page=await instance.firstWindow();
+ await page.getByRole('button',{name:'Retry activation'}).waitFor();
+ assert.equal(await instance.evaluate(()=>global.__hgmFixture.calls.length),0);
+ await page.getByRole('button',{name:'Retry activation'}).click();
+ await page.getByRole('heading',{name:'Library',exact:true}).waitFor();
+ const paid=await page.evaluate(()=>window.honggua.state());assert.equal(paid.license.status,'licensed');assert.equal(paid.license.activationPending,false);assert.equal(paid.media.length,1);
+ assert.equal(paid.license.trialEndsAt,trial.license.trialEndsAt);
+ await page.locator('#sidebar [data-action="nav:market"]').click();
+ await instance.evaluate(()=>{global.__hgmFixture.mode='offline'});
+ await page.getByRole('button',{name:'Verify license'}).click();await page.getByRole('alert').filter({hasText:'Could not reach'}).waitFor();
+ assert.equal((await page.evaluate(()=>window.honggua.state())).license.verifiedUntil,paid.license.verifiedUntil);
+ await instance.evaluate(()=>{global.__hgmFixture.mode='ok'});
+ await page.getByRole('button',{name:'Verify license'}).click();await page.getByText('License verified successfully.',{exact:true}).first().waitFor();
+ await instance.evaluate(()=>{global.__hgmFixture.mode='rejected'});
+ await page.getByRole('button',{name:'Verify license'}).click();await page.getByRole('heading',{name:'Your free trial has ended'}).waitFor();
+ assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
+ await instance.evaluate(()=>{global.__hgmFixture.mode='ok'});
+ await page.locator('#license-key').fill('BAM-'+'A'.repeat(48));await page.getByRole('button',{name:'Activate license',exact:true}).click();await page.getByRole('heading',{name:'Library',exact:true}).waitFor();
+ await page.locator('#sidebar [data-action="nav:market"]').click();await page.evaluate(()=>window.confirm=()=>true);
+ await page.getByRole('button',{name:'Deactivate device'}).click();await page.getByRole('heading',{name:'Your free trial has ended'}).waitFor();
+ const final=await page.evaluate(()=>window.honggua.state());assert.equal(final.license.hasCredential,false);assert.equal(final.license.allowed,false);assert.equal(final.media.length,1);await fs.access(clip);
+ console.log('PASS: expired trial → hosted checkout URL → slot conflict → pending activation restart/retry → paid access → outage without extension → revocation → deactivation; simulated contract, no live payment');
+
  }finally{await instance?.close();await fs.rm(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

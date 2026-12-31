@@ -2,5 +2,6 @@
   "productId": "210372609",
   "agreementVersion": "2026-12-31-candidate",
   "trialDays": 7,
-  "marketplaceEnabled": false
+  "marketplaceEnabled": true,
+  "releaseChannel": "integration-qa"
 }

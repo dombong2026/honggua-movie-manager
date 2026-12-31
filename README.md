@@ -17,8 +17,8 @@ GPL edition on the main branch.
   saved positions, ordered FFmpeg merging, MP4 conversion, processing history.
 - After trial: protected media operations are locked in the main process.
   The user may still change language/theme, review terms, or open the
-  existing download directory. Purchase and activation will be available
-  in an approved production build.
+  existing download directory. Purchase opens Bambodia hosted checkout. Activation requires a server-verified
+  eligible license. This integration QA build is not approved for commercial sale.
 - Bambodia handles account, checkout and paid license issuance; this
   application never takes payment card details.
 - Paid activation is specific to the configured official product and random
@@ -27,7 +27,7 @@ GPL edition on the main branch.
 - Windows OS-encrypted trial and credentials persist across ordinary restarts
   and uninstall/reinstall retaining application data. Two copies detect or
   recover ordinary corruption. A high-water clock and monotonic elapsed time
-  deter ordinary clock rollback. They are NOT a tamper-proof server trial. The QA candidate pins Bambodia product ID 210372609 but uses local evaluation state only; live checkout and activation are disabled.
+  deter ordinary clock rollback. They are NOT a tamper-proof server trial. The integration QA candidate pins Bambodia product ID 210372609; it uses local evaluation state and the actual hosted checkout/device endpoints only for authorized QA. Production eligibility and purchase acceptance remain controlled by Bambodia.
 - Expiration never deletes user media. Separate user-data directory and
   app ID prevent interference with the GPL edition.
 
@@ -46,15 +46,15 @@ npm run build:win -- --publish never
 
 Tests use generated synthetic clips; activation tests model real contract
 responses without real charges or test credentials. Native QA uses a separate
-test launcher to control time; only on Linux it substitutes test encryption.
+test launcher to control time; only on Linux it substitutes test encryption. Device endpoint responses are simulated in isolated QA, including requests made by the installed app.
 Windows QA uses actual Electron OS encryption. The launcher is excluded
 from the installer; there is no production clock override/test unlock switch.
 
 ## Commercial launch gates | លក្ខខណ្ឌចេញផ្សាយ
 **This candidate is not ready for commercial sale.** The developer must:
 1. The official Bambodia product ID 210372609 is pinned in
-   `src/commercial-config.json`. The listing is still a draft; activate live sales
-   only after approval and production verification. The desktop renderer cannot change the ID.
+   `src/commercial-config.json`. Confirm listing publication and approved downloadable release; do not sell
+   until the complete production flow has been independently verified. The desktop renderer cannot change the ID.
 2. Verify hosted checkout and live activate/validate/deactivate/revocation,
    using authorized test licenses and the intended Bambodia plan.
 3. Complete server-authoritative trial deployment and verify reinstalls, expiry,

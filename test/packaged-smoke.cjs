@@ -1,5 +1,6 @@
 'use strict';
 // Execute the actual packaged binary, not a source-mode harness or mock API.
+const {installBambodiaFixture}=require('./bambodia-fixture.cjs');
 const {_electron:electron}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 (async()=>{
  const executablePath=path.resolve(process.argv[2]||'');
@@ -34,7 +35,7 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
   const first=await page.evaluate(()=>window.honggua.state());
   assert.equal(first.license.status,'trial');assert.equal(first.license.daysRemaining,7);
   assert.equal(first.license.allowed,true);assert.equal(first.productId,'210372609');
-  assert.equal(first.license.productConfigured,false);
+  assert.equal(first.license.productConfigured,true);
   assert.ok(first.license.trialEndsAt>Date.now());
   assert.equal(await page.title(),'Honggua Movie Manager');
   console.log('PASS: installed app exact bilingual EULA, consent and local 7-day trial activation');
@@ -46,5 +47,21 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
   assert.equal(restarted.license.trialEndsAt,first.license.trialEndsAt);
   assert.equal(restarted.license.daysRemaining,7);
   console.log('PASS: installed app restart preserves trial expiration and access');
+  // Exercise the actual installed renderer, IPC, client and OS storage with a deterministic
+  // response fixture in this isolated QA process. Never send a test key or create a real order.
+  await instance.evaluate(installBambodiaFixture);
+  await instance.evaluate(({shell})=>{shell.openExternal=async url=>{global.__hgmCheckoutUrl=url}});
+  await page.locator('#sidebar [data-action="nav:market"]').click();
+  await page.getByRole('button',{name:'Purchase license'}).click();
+  assert.equal(await instance.evaluate(()=>global.__hgmCheckoutUrl),'https://bambodia.com/account/orders/new/210372609');
+  await page.locator('#license-key').fill('BAM-'+'A'.repeat(48));
+  await page.getByRole('button',{name:'Activate license',exact:true}).click();
+  await page.getByRole('heading',{name:'License verified',exact:true}).waitFor();
+  assert.equal((await page.evaluate(()=>window.honggua.state())).license.status,'licensed');
+  await page.getByRole('button',{name:'Verify license'}).click();await page.getByText('License verified successfully.',{exact:true}).first().waitFor();
+  await page.evaluate(()=>window.confirm=()=>true);await page.getByRole('button',{name:'Deactivate device'}).click();
+  await page.getByRole('heading',{name:'Trial active',exact:true}).waitFor();
+  const deactivated=await page.evaluate(()=>window.honggua.state());assert.equal(deactivated.license.hasCredential,false);assert.equal(deactivated.license.trialEndsAt,first.license.trialEndsAt);
+  console.log('PASS: installed app opens exact Bambodia checkout URL and performs paid activation/validation/deactivation through real IPC with simulated HTTPS responses');
  }finally{await instance?.close();await fs.rm(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

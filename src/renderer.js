@@ -1,6 +1,6 @@
 'use strict';
 const api=window.honggua;
-let state={language:'en',theme:'dark',concurrency:3,media:[],jobs:[],license:{status:'loading',allowed:false,daysRemaining:0,productConfigured:false},version:'0.0.1'},page='library',selected=new Set(),query='',playing=null,auto=true,lastSaved=0,busy=false,loaded=false,agreementText=null,agreementLoading=false,agreementError=false,showAgreement=false,collectionFilter='',categoryFilter='',watchFilter='',sortFilter='newest',editing=null,mergeMode='fast';
+let state={language:'en',theme:'dark',concurrency:3,media:[],jobs:[],license:{status:'loading',allowed:false,daysRemaining:0,productConfigured:false},version:'0.0.1'},page='library',selected=new Set(),query='',playing=null,auto=true,lastSaved=0,busy=false,loaded=false,agreementText=null,agreementLoading=false,agreementError=false,showAgreement=false,licenseWorking=false,licenseFeedback='',licenseFeedbackError=false,collectionFilter='',categoryFilter='',watchFilter='',sortFilter='newest',editing=null,mergeMode='fast';
 const $=id=>document.getElementById(id);
 const T=key=>window.messages[state.language]?.[key]??window.messages.en[key]??window.messages.en.OPERATION_FAILED;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -71,11 +71,18 @@ function renderMarket(){const lic=state.license;const allowed=lic.allowed,config
  if(lic.status==='agreement_required'){if(!agreementText&&!agreementLoading&&!agreementError){void showTerms();return}$('view').innerHTML+=renderAgreement();return}
  if(showAgreement){$('view').innerHTML+=renderAgreement();return}
 
- $('view').innerHTML+='<div class="panel"><h2>Bambodia</h2><p>'+esc(T('productId'))+': '+esc(state.productId)+'</p><p>'+esc(T('licenseHint'))+'</p>'+(!configured?'<p class="warning">'+esc(T('marketNotReady'))+'</p>':'')+'<div class="row">'+B('purchase','market-shop','primary',!configured)+B('orders','market-orders')+B('licenses','market-licenses')+'</div></div><div class="panel"><h2>'+esc(T('licenseKey'))+'</h2><p>'+esc(T('secure'))+'</p><div class="field"><label for="license-key">'+esc(T('licenseKey'))+'</label><input id="license-key" type="password" maxlength="52" autocomplete="off" placeholder="BAM-…" '+(!configured?'disabled':'')+'></div><div class="row">'+B('activate','license-activate','primary',!configured)+B('validate','license-validate','',!configured||!lic.hasCredential)+B('deactivate','license-deactivate','',!configured||!lic.hasCredential)+'</div></div><div class="row">'+B('openFiles','open-files')+B('legalNotice','agreement')+'</div>';
+ const pending=lic.activationPending===true,stored=lic.hasCredential===true,locked=licenseWorking||!configured;
+ $('view').innerHTML+='<div class="panel"><h2>Bambodia</h2><p>'+esc(T('productId'))+': '+esc(state.productId)+'</p><p>'+esc(T('purchaseSteps'))+'</p>'+(!configured?'<p class="warning">'+esc(T('marketNotReady'))+'</p>':state.releaseChannel==='integration-qa'?'<p class="warning">'+esc(T('marketQA'))+'</p>':'')+'<div class="row">'+B('purchase','market-shop','primary',!configured)+B('orders','market-orders')+B('licenses','market-licenses')+'</div></div>'+
+ '<div class="panel"><h2>'+esc(T('licenseKey'))+'</h2><p>'+esc(T('secure'))+'</p>'+
+ (pending?'<p role="status">'+esc(T('activationPendingHint'))+'</p>':!stored?'<div class="field"><label for="license-key">'+esc(T('licenseKey'))+'</label><input id="license-key" type="password" maxlength="52" autocomplete="off" placeholder="BAM-…" '+(locked?'disabled':'')+'></div>':'<p>'+esc(T('storedLicenseHint'))+'</p>')+
+ (licenseWorking?'<p role="status" aria-live="polite">'+esc(T('licenseWorking'))+'</p>':licenseFeedback?'<p role="'+(licenseFeedbackError?'alert':'status')+'" class="'+(licenseFeedbackError?'warning':'')+'">'+esc(T(licenseFeedback))+'</p>':'')+
+ '<div class="row">'+(pending?B('retryActivation','license-retry-activation','primary',locked):!stored?B('activate','license-activate','primary',locked):'')+B('validate','license-validate','',locked||!stored||pending)+B('deactivate','license-deactivate','',locked||!stored)+'</div></div><div class="row">'+B('openFiles','open-files')+B('legalNotice','agreement')+'</div>';
+
 }
 function renderAbout(){$('view').innerHTML='<div class="panel"><h2>Honggua Movie Manager</h2><div class="kv"><div>'+esc(T('version'))+'</div><div>'+esc(state.version)+'</div><div>'+esc(T('author'))+'</div><div>Ton Samith</div><div>'+esc(T('website'))+'</div><div>'+B('website','market-author','small')+' tonsamith.com</div><div>'+esc(T('license'))+'</div><div>'+esc(T('licensePolicy'))+'</div></div></div><div class="panel"><p>'+esc(T('credits'))+'</p><p>'+esc(T('rights'))+'</p>'+B('legalNotice','agreement')+'</div>'}
 let toastTimer;function toast(msg,error=false){const el=$('toast');el.textContent=msg;el.hidden=false;el.className=error?'error':'';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,5500)}
-function errorText(e){const code=String(e?.message||'').match(/\b[A-Z][A-Z_]{3,}\b/g)?.find(k=>window.messages.en[k]);return T(code||'OPERATION_FAILED')}
+function errorCode(e){return String(e?.message||'').match(/\b[A-Z][A-Z_]{3,}\b/g)?.find(k=>window.messages.en[k])||'OPERATION_FAILED'}
+function errorText(e){return T(errorCode(e))}
 async function task(fn,full=false){if(busy)return;busy=true;try{const result=await fn();if(result?.media)setState(result,full);toast(T('done'));}catch(e){toast(errorText(e),true)}finally{busy=false}}
 document.addEventListener('change',e=>{const field=e.target.id;
  if(field==='agree'){const accept=document.querySelector('[data-action="accept"]');if(accept)accept.disabled=!e.target.checked||!agreementText||agreementLoading||agreementError;return}
@@ -108,7 +115,18 @@ document.addEventListener('click',async e=>{
  if(a==='directory'){await task(()=>api.directory(),true);return}
  if(a==='saveSettings'){await task(()=>api.settings({language:$('lang').value,theme:$('theme').value,concurrency:Number($('concurrency').value)}),true);return}
  if(a.startsWith('market-')){if(a==='market-shop'&&!state.license.productConfigured){toast(T('marketNotReady'),true);return}await task(()=>api.marketplace(a.slice(7)));return}
- if(a.startsWith('license-')){if(a==='license-deactivate'&&!confirm(T('confirmDeactivate')))return;const key=$('license-key').value.trim();$('license-key').value='';await task(()=>api.license(a.slice(8),key),true);return}
+ if(a.startsWith('license-')){
+  if(busy||licenseWorking)return;
+  const action=a.slice(8);
+  if(action==='deactivate'&&!confirm(T('confirmDeactivate')))return;
+  const key=$('license-key')?.value.trim()||'';
+  if(action==='activate'&&!/^BAM-[A-F0-9]{48}$/.test(key)){licenseFeedback='INVALID_LICENSE';licenseFeedbackError=true;renderMarket();return}
+  busy=true;licenseWorking=true;licenseFeedback='';renderMarket();
+  try{const result=await api.license(action,key);licenseFeedback=action==='deactivate'?'licenseDeactivated':'licenseVerified';licenseFeedbackError=false;setState(result,true);toast(T(licenseFeedback))}
+  catch(e){licenseFeedback=errorCode(e);licenseFeedbackError=true;toast(errorText(e),true)}
+  finally{licenseWorking=false;busy=false;if(page==='market')renderMarket()}
+  return;
+ }
 });
 window.addEventListener('beforeunload',savePosition);
 api.state().then(s=>setState(s,true)).catch(e=>toast(errorText(e),true));

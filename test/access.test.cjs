@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {AccessController,EncryptedStore,TRIAL_MS,MAX_LEASE_MS,DAY}=require('../src/access.cjs');
-const DAY0=Date.UTC(2026,11,31),product='123456789',agreementVersion='test-v1',key='BAM-'+'A'.repeat(48);
+const DAY0=Date.UTC(2026,11,31),product='210372609',agreementVersion='test-v1',key='BAM-'+'A'.repeat(48);
 function harness(t,{productId=product,request=async(action)=>({checkAgainSeconds:action==='deactivate'?0:21600})}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'honggua-access-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const secret=crypto.randomBytes(32);const storage={isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=>'test-aes-gcm',
@@ -20,4 +20,22 @@ test('a definitive server rejection revokes paid access; network loss cannot ext
 test('unconfigured product, malformed key and unaccepted agreement cannot activate',async t=>{const h=harness(t,{productId:''});const a=h.newController();a.accept();await assert.rejects(a.license('activate',key),/PRODUCT_NOT_CONFIGURED/);const g=harness(t),b=g.newController();await assert.rejects(b.license('activate',key),/AGREEMENT_REQUIRED/);b.accept();await assert.rejects(b.license('activate','invalid'),/INVALID_LICENSE/)});
 test('encrypted backup survives one damaged file; both corrupted fails closed',t=>{const h=harness(t),a=h.newController();a.accept();h.advance(TRIAL_MS);a.flush();const raw=fs.readFileSync(h.store.paths[0]);assert.ok(!raw.toString().includes('trialStart'));fs.writeFileSync(h.store.paths[0],'bad');assert.equal(h.newController().snapshot().status,'trial_expired');for(const f of h.store.paths)fs.writeFileSync(f,'bad');const locked=h.newController();assert.equal(locked.snapshot().status,'storage_error');assert.throws(()=>locked.requireAccess(),/ACCESS_REQUIRED/)});
 test('unavailable OS storage fails closed rather than starting an untracked trial',t=>{const h=harness(t);h.storage.isEncryptionAvailable=()=>false;const a=h.newController();assert.equal(a.snapshot().status,'storage_error');assert.throws(()=>a.accept(),/ACCESS_STORAGE_ERROR/)});
-test('activation network ambiguity retains encrypted key and device for retry',async t=>{let fail=true;let calls=[];const h=harness(t,{request:async(...a)=>{calls.push(a);if(fail)throw Object.assign(new Error('LICENSE_NETWORK'),{code:'LICENSE_NETWORK'});return {checkAgainSeconds:21600}}});let a=h.newController();a.accept();h.advance(TRIAL_MS);await assert.rejects(a.license('activate',key),/LICENSE_NETWORK/);a.flush();fail=false;a=h.newController();assert.equal(a.snapshot().status,'license_check_required');await a.license('activate',key);assert.deepEqual(calls[0].slice(1),calls[1].slice(1));assert.equal(a.snapshot().status,'licensed')});
+test('activation network ambiguity retains encrypted key and device for retry',async t=>{let fail=true;let calls=[];const h=harness(t,{request:async(...a)=>{calls.push(a);if(fail)throw Object.assign(new Error('LICENSE_NETWORK'),{code:'LICENSE_NETWORK'});return {checkAgainSeconds:21600}}});let a=h.newController();a.accept();h.advance(TRIAL_MS);await assert.rejects(a.license('activate',key),/LICENSE_NETWORK/);a.flush();fail=false;a=h.newController();assert.equal(a.snapshot().status,'license_check_required');assert.equal(a.snapshot().activationPending,true);assert.equal(a.shouldCheck(),false);await assert.rejects(a.license('validate'),/ACTIVATION_PENDING/);await a.license('retry-activation');assert.deepEqual(calls[0].slice(1),calls[1].slice(1));assert.equal(a.snapshot().status,'licensed')});
+
+test('device-slot conflict clears rejected pending key; a different key can activate',async t=>{
+ let conflict=true;const h=harness(t,{request:async()=>{if(conflict)throw Object.assign(new Error('LICENSE_CONFLICT'),{code:'LICENSE_CONFLICT'});return {checkAgainSeconds:21600}}});
+ const a=h.newController();a.accept();h.advance(TRIAL_MS);
+ await assert.rejects(a.license('activate',key),/LICENSE_CONFLICT/);assert.equal(a.snapshot().hasCredential,false);assert.equal(a.snapshot().allowed,false);
+ conflict=false;await a.license('activate','BAM-'+'B'.repeat(48));assert.equal(a.snapshot().status,'licensed');
+});
+test('HTTP 429 suspends retries without extending paid verification',async t=>{
+ let throttled=false;let calls=0;const h=harness(t,{request:async()=>{calls++;if(throttled)throw Object.assign(Error('LICENSE_THROTTLED'),{code:'LICENSE_THROTTLED',retryAfterMs:120000});return {checkAgainSeconds:21600}}});
+ const a=h.newController();a.accept();h.advance(TRIAL_MS);await a.license('activate',key);const until=a.snapshot().verifiedUntil;
+ throttled=true;await assert.rejects(a.license('validate'),/LICENSE_THROTTLED/);await assert.rejects(a.license('validate'),/LICENSE_THROTTLED/);assert.equal(calls,2);assert.equal(a.snapshot().verifiedUntil,until);
+ h.advance(120000);throttled=false;await a.license('validate');assert.equal(calls,3);assert.ok(a.snapshot().verifiedUntil>until);
+});
+test('invalid positive verification cannot extend or unlock paid access',async t=>{
+ let malformed=false;const h=harness(t,{request:async()=>{if(malformed)throw Object.assign(Error('LICENSE_RESPONSE_INVALID'),{code:'LICENSE_RESPONSE_INVALID'});return {checkAgainSeconds:21600}}});
+ const a=h.newController();a.accept();h.advance(TRIAL_MS);await a.license('activate',key);malformed=true;
+ await assert.rejects(a.license('validate'),/LICENSE_RESPONSE_INVALID/);assert.equal(a.snapshot().status,'license_check_required');assert.equal(a.snapshot().allowed,false);assert.equal(a.snapshot().hasCredential,true);
+});
