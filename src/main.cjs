@@ -2,7 +2,7 @@
 const {app,BrowserWindow,ipcMain,dialog,protocol,shell,safeStorage}=require('electron');
 const fs=require('node:fs');const fsp=fs.promises;
 const path=require('node:path');
-const crypto=require('node:crypto');const C=require('./core.cjs'),L=require('./library.cjs');
+const crypto=require('node:crypto');const C=require('./core.cjs'),L=require('./library.cjs'),{Catalog,publicUrl}=require('./catalog.cjs');
 const {AccessController,EncryptedStore}=require('./access.cjs'),config=require('./build-config.cjs').validateBuildConfig(require('./commercial-config.json')),T=require('./trial.cjs');
 const {readAgreement}=require('./legal.cjs');
 const agreement=()=>readAgreement({isPackaged:app.isPackaged,resourcesPath:process.resourcesPath});
@@ -13,13 +13,14 @@ if(!app.commandLine.hasSwitch('user-data-dir')){
  fs.mkdirSync(profile,{recursive:true});app.setPath('userData',profile);
 }
 const acquired=process.platform==='linux'?true:app.requestSingleInstanceLock();if(!acquired)app.quit();
-protocol.registerSchemesAsPrivileged([{scheme:'honggua-media',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}}]);
-let win,store,access,quitting=false,running=new Map(),timer,lastAccess='',processing=new Set(),ffmpegInfo={available:false,version:''};
+protocol.registerSchemesAsPrivileged([{scheme:'honggua-media',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}},{scheme:'honggua-catalog',privileges:{standard:true,secure:true}}]);
+let win,store,access,catalog,quitting=false,running=new Map(),timer,lastAccess='',processing=new Set(),ffmpegInfo={available:false,version:''};
 const state=()=>store.state;
+const availableMedia=()=>state().media.map(m=>({...m,available:fs.existsSync(m.file)}));
 const snapshot=()=>({...state(),ffmpegInfo:{available:ffmpegInfo.available,version:ffmpegInfo.version},jobs:state().jobs.map(({url,file,...j})=>j),media:state().media.map(({file,...m})=>({...m,available:fs.existsSync(file),stream:'honggua-media://local/'+m.id})),productId:config.productId,releaseChannel:config.releaseChannel,license:access.snapshot(),version:app.getVersion()});
 function update(save=true){if(save)store.save();if(win&&!win.isDestroyed())win.webContents.send('changed',snapshot());}
 function locate(id){const m=state().media.find(m=>m.id===id);if(!m)C.fail('NOT_FOUND');return m;}
-function item(file,owned=false,title='',meta={}){return {...L.infer(file),...L.metadata(meta),id:crypto.randomUUID(),title:title||path.basename(file,path.extname(file)),file,owned,bytes:fs.statSync(file).size,seconds:0,addedAt:new Date().toISOString()};}
+function item(file,owned=false,title='',meta={}){return {...L.infer(file),...L.metadata(meta),...(/^[a-f0-9]{64}$/.test(meta.catalogKey||'')?{catalogKey:meta.catalogKey}:{}),id:crypto.randomUUID(),title:title||path.basename(file,path.extname(file)),file,owned,bytes:fs.statSync(file).size,seconds:0,addedAt:new Date().toISOString()};}
 function addFile(file,owned=false,title='',meta=L.infer(file)){if(!C.validMedia(file)||!fs.statSync(file).isFile())return;if(!state().media.some(m=>m.file===file))state().media.unshift(item(file,owned,title,meta));}
 function pump(){
  if(quitting||!access?.snapshot().allowed)return;
@@ -38,7 +39,7 @@ function jobAction(j,action){
  else if(action==='remove'&&!running.has(j.id)){state().jobs=state().jobs.filter(x=>x!==j);}
  else if(!['pause','retry','remove'].includes(action))C.fail('INVALID_ACTION');
 }
-const gated=new Set(['import','queue','job','all-jobs','media','progress','merge','scan','edit-media','transcode','clear-history']);
+const gated=new Set(['import','queue','job','all-jobs','media','progress','merge','scan','edit-media','transcode','clear-history','catalog-list','catalog-detail','catalog-configure','catalog-download']);
 function enforceRevocation(){
  if(access.snapshot().allowed)return;
  let changed=false;
@@ -64,6 +65,8 @@ function guardedResponse(response){
 app.whenReady().then(async()=>{
  if(!acquired)return;
  store=new C.Store(path.join(app.getPath('userData'),'state.json'));
+ try{state().catalogSource=state().catalogSource?publicUrl(state().catalogSource,{feed:true}):''}catch{state().catalogSource=''}
+ catalog=new Catalog({getSource:()=>state().catalogSource});
  const trialService=config.trialMode==='server'?{device:await T.fingerprint().catch(()=>null),request:(product,device)=>T.requestTrial(product,device,fetch,config.origin),verify:(token,product,device,now)=>T.verifyGrant(token,product,device,config.publicKey,now)}:null;
  access=new AccessController({store:new EncryptedStore(path.join(app.getPath('userData'),'commercial-access'),safeStorage),productId:config.marketplaceEnabled===true?config.productId:'',agreementVersion:config.agreementVersion,trialService,request:(action,product,key,device)=>C.licenseRequest(action,product,key,device,fetch,config.origin)});
  state().directory ||= path.join(app.getPath('downloads'),'Honggua Movie Manager');
@@ -78,6 +81,11 @@ app.whenReady().then(async()=>{
    if(!m||!fs.existsSync(m.file))return new Response('Not found',{status:404});
    try{return guardedResponse(await C.mediaResponse(m.file,req))}catch{return new Response(null,{status:404})}
  });
+ protocol.handle('honggua-catalog',async req=>{
+  if(!access.snapshot().allowed)return new Response(null,{status:403});
+  const u=new URL(req.url);if(req.method!=='GET'||u.hostname!=='poster'||!/^\/[a-zA-Z0-9_-]{1,100}$/.test(u.pathname))return new Response(null,{status:404});
+  try{const r=await catalog.poster(u.pathname.slice(1));if(!access.snapshot().allowed)return new Response(null,{status:403});return new Response(r.bytes,{headers:{'Content-Type':r.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})}catch{return new Response(null,{status:404})}
+ });
  win=new BrowserWindow({width:1280,height:820,minWidth:760,minHeight:560,title:'Honggua Movie Manager',icon:path.join(__dirname,'../assets/icon.png'),backgroundColor:'#10141e',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
  win.webContents.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
@@ -87,6 +95,22 @@ app.whenReady().then(async()=>{
  register('accept-agreement',async()=>{agreement();access.accept();try{if(trialService)await access.refreshTrial();return snapshot()}finally{update(false)}});
  register('refresh-trial',async()=>{try{await access.refreshTrial();return snapshot()}finally{update(false)}});
  register('open-downloads',async()=>{await fsp.mkdir(state().directory,{recursive:true});await shell.openPath(state().directory);return true});
+ register('catalog-configure',async(source,confirmed)=>{
+  if(typeof source!=='string'||confirmed!==true)C.fail('CATALOG_NOT_ALLOWED');
+  state().catalogSource=source.trim()?publicUrl(source.trim(),{feed:true}):'';catalog.reset();store.save();
+  await catalog.refresh(true);access.requireAccess();return catalog.list({},availableMedia(),state().jobs);
+ });
+ register('catalog-list',async(params,force=false)=>{await catalog.refresh(force===true);access.requireAccess();return catalog.list(params,availableMedia(),state().jobs)});
+ register('catalog-detail',async(id)=>{await catalog.refresh();access.requireAccess();return catalog.detail(id,availableMedia(),state().jobs)});
+ register('catalog-download',async(id,numbers,authorized)=>{
+  if(authorized!==true)C.fail('CATALOG_NOT_ALLOWED');
+  // Refresh first to avoid enqueuing episodes from a stale/revoked manifest.
+  await catalog.refresh();access.requireAccess();
+  const rows=catalog.rows(id,numbers,availableMedia(),state().jobs,state().language);
+  if(state().jobs.length+rows.length>1000)C.fail('INVALID_SELECTION');
+  const jobs=rows.map(r=>{const u=C.parseMediaUrl(r.url),id=crypto.randomUUID(),title=C.safeName(r.title);return {...L.metadata(r),catalogKey:r.catalogKey,id,title,url:u.href,file:path.join(state().directory,title+'-'+id.slice(0,8)+path.extname(u.pathname).toLowerCase()),status:'queued',bytes:0,total:0}});
+  state().jobs.push(...jobs);update();pump();return snapshot();
+ });
  register('import',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:state().language==='km'?'មេឌៀ':'Media',extensions:[...C.MEDIA].map(x=>x.slice(1))}]});if(!r.canceled){access.requireAccess();for(const file of r.filePaths)addFile(file);update()}return snapshot()});
  register('queue',(rows,authorized,meta={},filename='title')=>{if(authorized!==true||!Array.isArray(rows)||state().jobs.length+rows.length>1000)C.fail('INVALID_SELECTION');const jobs=L.batchRows(rows,meta,filename).map(r=>{const u=C.parseMediaUrl(r.url);const title=C.safeName(r.title||decodeURIComponent(path.basename(u.pathname,path.extname(u.pathname))));const id=crypto.randomUUID();return {...L.metadata(r),id,title,url:u.href,file:path.join(state().directory,(r.filename||title)+'-'+id.slice(0,8)+path.extname(u.pathname).toLowerCase()),status:'queued',bytes:0,total:0}});state().jobs.push(...jobs);update();pump();return snapshot()});
  register('job',(id,action)=>{const j=state().jobs.find(x=>x.id===id);if(!j)C.fail('NOT_FOUND');jobAction(j,action);update();pump();return snapshot()});

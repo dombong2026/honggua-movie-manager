@@ -31,6 +31,15 @@ GPL edition on the main branch.
 - Expiration never deletes user media. Separate user-data directory and
   app ID prevent interference with the GPL edition.
 
+## Catalog discovery | ការរុករកកាតាឡុក
+The Browse, Ranking and New Releases views automatically synchronize a saved
+authorized provider feed. Search by title or ID, filter by kind and genre,
+view the supplied poster and episode list, and queue explicitly permitted
+episodes. Downloaded episodes are indexed in the local Library.
+See [provider configuration and JSON contract](docs/CATALOG.md).
+No live Hongguo feed is configured or verified; software source rights do
+not grant content-download rights. The production listing is still private.
+
 ## Build & QA | ការបង្កើត និងធ្វើតេស្ត
 Install Node.js 24 and FFmpeg/FFprobe. FFmpeg is NOT bundled. Use trusted
 FFmpeg in PATH or choose ffmpeg.exe in Settings. The app detects FFmpeg and links to its official download instructions. Windows x64 is the target platform.

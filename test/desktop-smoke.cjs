@@ -2,7 +2,7 @@
 const {_electron:electron}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 (async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'honggua-commercial-'));let instance;
- const start=async(offset=0)=>electron.launch({args:[path.resolve('test/native-harness.cjs'),'--user-data-dir='+dir,...(process.platform==='linux'?['--no-sandbox','--ozone-platform=headless','--disable-gpu']:[])],env:{...process.env,HGM_TEST_CLOCK_OFFSET:String(offset)},executablePath:require('electron'),timeout:30000});
+ const start=async(offset=0)=>electron.launch({args:[path.resolve('test/native-harness.cjs'),'--user-data-dir='+dir,...(process.platform==='linux'?['--no-sandbox','--ozone-platform=headless','--disable-gpu']:[])],env:{...process.env,HGM_TEST_CLOCK_OFFSET:String(offset),HGM_CATALOG_FIXTURE_PATH:path.join(dir,'Authorized test clip.mp4')},executablePath:require('electron'),timeout:30000});
  try{
  const clip=path.join(dir,'Authorized test clip.mp4');
  const r=spawnSync('ffmpeg',['-nostdin','-loglevel','error','-f','lavfi','-i','color=c=blue:s=128x96:d=2:r=24','-c:v','libx264','-pix_fmt','yuv420p',clip]);assert.equal(r.status,0,r.stderr?.toString());
@@ -10,9 +10,9 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  await page.getByRole('heading',{name:'Start your 7-day trial'}).waitFor({timeout:20000});
  assert.equal(await page.evaluate(()=>typeof window.require),'undefined');assert.equal(await page.evaluate(()=>typeof window.honggua.importMedia),'function');
  assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
- assert.match(await page.evaluate(()=>window.honggua.importMedia().then(()=>'',e=>e.message)),/ACCESS_REQUIRED/);
+ assert.match(await page.evaluate(()=>window.honggua.importMedia().then(()=>'',e=>e.message)),/ACCESS_REQUIRED/);assert.match(await page.evaluate(()=>window.honggua.catalogList({}).then(()=>'',e=>e.message)),/ACCESS_REQUIRED/);
  await page.locator('#agree').check();await page.getByRole('button',{name:'Accept and start trial'}).click();
- await page.getByRole('heading',{name:'Library',exact:true}).waitFor();const trial=await page.evaluate(()=>window.honggua.state());assert.equal(trial.license.daysRemaining,7);assert.equal(trial.productId,'210372609');assert.equal(trial.license.productConfigured,true);assert.equal(await page.title(),'Honggua Movie Manager');assert.equal(await instance.evaluate(({app})=>app.getName()),'Honggua Movie Manager');
+ await page.getByRole('heading',{name:'Browse',exact:true}).waitFor();const trial=await page.evaluate(()=>window.honggua.state());assert.equal(trial.license.daysRemaining,7);assert.equal(trial.productId,'210372609');assert.equal(trial.license.productConfigured,true);assert.equal(await page.title(),'Honggua Movie Manager');assert.equal(await instance.evaluate(({app})=>app.getName()),'Honggua Movie Manager');
  await instance.evaluate(({shell})=>{shell.openExternal=async url=>{global.__hgmCheckoutUrl=url}});
  await page.locator('#sidebar [data-action="nav:market"]').click();await page.getByRole('button',{name:'Purchase license'}).click();
  assert.equal(await instance.evaluate(()=>global.__hgmCheckoutUrl),'https://bambodia.com/account/orders/new/210372609');
@@ -31,12 +31,32 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  const output=path.join(dir,'Compatibility QA.mp4');await instance.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file})},output);
  const converted=await page.evaluate(id=>window.honggua.transcode(id),item.id);assert.equal(converted.history[0].kind,'transcode');assert.ok((await fs.stat(output)).size>0);
  const newMedia=converted.media.find(m=>m.id!==media.id&&m.id!==item.id);assert.ok(newMedia.owned);await page.evaluate(id=>window.honggua.media(id,'remove'),newMedia.id);await page.evaluate(id=>window.honggua.media(id,'remove'),item.id);assert.ok((await fs.stat(extra)).size>0);
+ // Exercise the real catalog IPC and guarded transport with a generated silent test clip.
+ const catalogSource=require('./catalog-fixture.cjs').SOURCE;
+ await page.locator('#sidebar [data-action="nav:browse"]').click();await page.getByRole('heading',{name:'No catalog connected'}).waitFor();
+ await page.locator('#catalog-source').fill(catalogSource);await page.locator('#catalog-permission').check();await page.getByRole('button',{name:'Connect catalog'}).click();
+ await page.getByRole('heading',{name:'Synthetic drama QA'}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('.catalog-cover img')?.naturalWidth===1);
+ await page.getByRole('button',{name:'View episodes'}).click();await page.getByRole('heading',{name:'Episodes',exact:true}).waitFor();
+ assert.ok(await page.locator('[data-catalog-episode="2"]').isDisabled());
+ assert.match(await page.evaluate(()=>window.honggua.catalogDownload('synthetic-drama',[2],true).then(()=>'',e=>e.message)),/CATALOG_NOT_ALLOWED/);
+ // Set the download directory through normal application IPC to keep generated files inside QA.
+ await instance.evaluate(({dialog},folder)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})},dir);
+ await page.evaluate(()=>window.honggua.directory());
+ await page.locator('[data-catalog-episode="1"]').check();await page.evaluate(()=>window.confirm=()=>true);await page.getByRole('button',{name:'Download selected'}).click();
+ await page.getByRole('heading',{name:'Downloads',exact:true}).waitFor();
+ await page.waitForFunction(async()=>{const s=await window.honggua.state();return s.jobs.some(j=>j.catalogKey&&j.status==='completed')});
+ const result=await page.evaluate(()=>window.honggua.state());const catalogMedia=result.media.find(m=>m.catalogKey);assert.ok(catalogMedia?.available);assert.equal(catalogMedia.episode,1);
+ const detail=await page.evaluate(()=>window.honggua.catalogDetail('synthetic-drama'));assert.equal(detail.episodes[0].status,'downloaded');
+ assert.match(await page.evaluate(()=>window.honggua.catalogDownload('synthetic-drama',[1],true).then(()=>'',e=>e.message)),/CATALOG_ALREADY_ADDED/);
+ await page.evaluate(async ({media,job})=>{await window.honggua.media(media,'remove');await window.honggua.job(job,'remove')},{media:catalogMedia.id,job:result.jobs.find(j=>j.catalogKey).id});
+ console.log('PASS: actual main-process catalog transport, poster, permission-gated episode, generated MP4 download, local library indexing and duplicate guard');
  await page.locator('[data-action="nav:settings"]').click();await page.locator('#lang').selectOption('km');await page.locator('[data-action="saveSettings"]').click();await page.waitForFunction(()=>document.documentElement.lang==='km');
  assert.deepEqual(errors,[]);await instance.close();instance=null;
  instance=await start(7*86400000+60000);page=await instance.firstWindow();await page.waitForFunction(async()=>!(await window.honggua.state()).license.allowed);
  let expired=await page.evaluate(()=>window.honggua.state());assert.equal(expired.license.status,'trial_expired');assert.equal(expired.license.trialEndsAt,trial.license.trialEndsAt);assert.equal(expired.media.length,1);
  assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
- for(const method of ['importMedia','queue','merge','media','progress','allJobs','scan','editMedia','transcode','clearHistory'])assert.match(await page.evaluate(method=>window.honggua[method]().then(()=>'',e=>e.message),method),/ACCESS_REQUIRED/);
+ for(const method of ['importMedia','queue','merge','media','progress','allJobs','scan','editMedia','transcode','clearHistory','catalogList','catalogDetail','catalogConfigure','catalogDownload'])assert.match(await page.evaluate(method=>window.honggua[method]().then(()=>'',e=>e.message),method),/ACCESS_REQUIRED/);
  assert.equal(await page.evaluate(()=>window.honggua.settings({productId:'123456789'}).then(s=>s.productId)), '210372609');
  assert.equal(await page.evaluate(()=>window.honggua.state().then(s=>s.license.allowed)),false);await fs.access(clip);
  console.log('PASS: native Electron '+(process.platform==='win32'?'Windows OS-encrypted':'Linux test-encrypted')+' trial, IPC lock, local playback, Khmer settings, restart/expiration, product pinning and intact media');
@@ -56,7 +76,8 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  await page.getByRole('button',{name:'Retry activation'}).waitFor();
  assert.equal(await instance.evaluate(()=>global.__hgmFixture.calls.length),0);
  await page.getByRole('button',{name:'Retry activation'}).click();
- await page.getByRole('heading',{name:'Library',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Browse',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Synthetic drama QA'}).waitFor();assert.ok((await instance.evaluate(()=>global.__hgmCatalogFixture.calls)).includes(require('./catalog-fixture.cjs').SOURCE));
  const paid=await page.evaluate(()=>window.honggua.state());assert.equal(paid.license.status,'licensed');assert.equal(paid.license.activationPending,false);assert.equal(paid.media.length,1);
  assert.equal(paid.license.trialEndsAt,trial.license.trialEndsAt);
  await page.locator('#sidebar [data-action="nav:market"]').click();
@@ -69,7 +90,7 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  await page.getByRole('button',{name:'Verify license'}).click();await page.getByRole('heading',{name:'Your free trial has ended'}).waitFor();
  assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
  await instance.evaluate(()=>{global.__hgmFixture.mode='ok'});
- await page.locator('#license-key').fill('BAM-'+'A'.repeat(48));await page.getByRole('button',{name:'Activate license',exact:true}).click();await page.getByRole('heading',{name:'Library',exact:true}).waitFor();
+ await page.locator('#license-key').fill('BAM-'+'A'.repeat(48));await page.getByRole('button',{name:'Activate license',exact:true}).click();await page.getByRole('heading',{name:'Browse',exact:true}).waitFor();
  await page.locator('#sidebar [data-action="nav:market"]').click();await page.evaluate(()=>window.confirm=()=>true);
  await page.getByRole('button',{name:'Deactivate device'}).click();await page.getByRole('heading',{name:'Your free trial has ended'}).waitFor();
  const final=await page.evaluate(()=>window.honggua.state());assert.equal(final.license.hasCredential,false);assert.equal(final.license.allowed,false);assert.equal(final.media.length,1);await fs.access(clip);

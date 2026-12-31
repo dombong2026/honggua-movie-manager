@@ -10,4 +10,5 @@ if(process.platform==='linux'){
 }
 const report=process.env.HGM_SANDBOX_REPORT?require('./bambodia-sandbox/verify-report.cjs').loadReport(process.env.HGM_SANDBOX_REPORT):null;
 require('./bambodia-fixture.cjs').installBambodiaFixture(null,report);
+if(process.env.HGM_CATALOG_FIXTURE_PATH)require('./catalog-fixture.cjs').installCatalogFixture(process.env.HGM_CATALOG_FIXTURE_PATH);
 require('../src/main.cjs');

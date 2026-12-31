@@ -31,7 +31,9 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
   await page.locator('#agree').check();
   assert.ok(await page.locator('[data-action="accept"]').isEnabled());
   await page.locator('[data-action="accept"]').click();
-  await page.getByRole('heading',{name:'Library',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Browse',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'No catalog connected'}).waitFor();
+  assert.equal((await page.evaluate(()=>window.honggua.catalogList({}))).configured,false);
   const first=await page.evaluate(()=>window.honggua.state());
   assert.equal(first.license.status,'trial');assert.equal(first.license.daysRemaining,7);
   assert.equal(first.license.allowed,true);assert.equal(first.productId,'210372609');
@@ -41,7 +43,7 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
   console.log('PASS: installed app exact bilingual EULA, consent and local 7-day trial activation');
   await instance.close();instance=null;
   instance=await start();page=await instance.firstWindow();
-  await page.getByRole('heading',{name:'Library',exact:true}).waitFor({timeout:20000});
+  await page.getByRole('heading',{name:'Browse',exact:true}).waitFor({timeout:20000});
   const restarted=await page.evaluate(()=>window.honggua.state());
   assert.equal(restarted.license.status,'trial');assert.equal(restarted.license.allowed,true);
   assert.equal(restarted.license.trialEndsAt,first.license.trialEndsAt);

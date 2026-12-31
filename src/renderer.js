@@ -1,21 +1,81 @@
 'use strict';
 const api=window.honggua;
-let state={language:'en',theme:'dark',concurrency:3,media:[],jobs:[],license:{status:'loading',allowed:false,daysRemaining:0,productConfigured:false},version:'0.0.1'},page='library',selected=new Set(),query='',playing=null,auto=true,lastSaved=0,busy=false,loaded=false,agreementText=null,agreementLoading=false,agreementError=false,showAgreement=false,licenseWorking=false,licenseFeedback='',licenseFeedbackError=false,collectionFilter='',categoryFilter='',watchFilter='',sortFilter='newest',editing=null,mergeMode='fast';
+let state={language:'en',theme:'dark',concurrency:3,media:[],jobs:[],license:{status:'loading',allowed:false,daysRemaining:0,productConfigured:false},version:'0.0.1'},page='browse',selected=new Set(),query='',playing=null,auto=true,lastSaved=0,busy=false,loaded=false,agreementText=null,agreementLoading=false,agreementError=false,showAgreement=false,licenseWorking=false,licenseFeedback='',licenseFeedbackError=false,collectionFilter='',categoryFilter='',watchFilter='',sortFilter='newest',editing=null,mergeMode='fast';
 const $=id=>document.getElementById(id);
 const T=key=>window.messages[state.language]?.[key]??window.messages.en[key]??window.messages.en.OPERATION_FAILED;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const B=(key,act,opts='',disabled=false)=>'<button class="btn '+opts+'" data-action="'+act+'" '+(disabled?'disabled':'')+'>'+esc(T(key))+'</button>';
+const B=(key,act,opts='',disabled=false)=>'<button type="button" class="btn '+opts+'" data-action="'+act+'" '+(disabled?'disabled':'')+'>'+esc(T(key))+'</button>';
 const bytes=n=>{if(!Number.isFinite(n)||n<0)return '—';const i=Math.min(3,n?Math.floor(Math.log(n)/Math.log(1024)):0);return (n/1024**i).toFixed(i?1:0)+' '+['B','KB','MB','GB'][i]};
-const pages=[['library','▦'],['add','＋'],['player','▷'],['queue','⇩'],['market','◇'],['about','ⓘ'],['settings','⚙']];
-function nav(){ $('sidebar').innerHTML='<div class="brand"><div class="mark"><img alt="" src="../assets/icon.png"></div><div><b>Honggua<br>Movie Manager</b><small>v'+esc(state.version)+'</small></div></div><div class="nav">'+pages.slice(0,5).map(navItem).join('')+'</div><div class="nav bottom-nav">'+pages.slice(5).map(navItem).join('')+'</div>'; }
-function navItem([key,icon]){const locked=!state.license.allowed&&['library','add','player','queue'].includes(key);return '<button '+(locked?'disabled':'')+' data-action="nav:'+key+'" class="'+(page===key?'active':'')+'" title="'+esc(T(key))+'"><span class="ico" aria-hidden="true">'+icon+'</span><span class="label">'+esc(T(key))+'</span></button>'}
+const pages=[['browse','⌕'],['ranking','▥'],['newReleases','✦'],['library','▦'],['add','＋'],['player','▷'],['queue','⇩'],['market','◇'],['about','ⓘ'],['settings','⚙']];
+const CATALOG_PAGES=['browse','ranking','newReleases'];
+const LOCKED_PAGES=[...CATALOG_PAGES,'library','add','player','queue'];
+const KIND_LABEL={movie:'catalogMovie',drama:'catalogDrama',series:'catalogSeries',animation:'catalogAnimation'};
+let catalogData=null,catalogDetail=null,catalogSelection=new Set(),catalogQuery='',catalogKind='',catalogGenre='',catalogDays=7,catalogPage=1,catalogRequest=0,catalogLoading=false,catalogForm=false,catalogTimer;
+const inCatalog=()=>CATALOG_PAGES.includes(page);
+const localText=value=>value?.[state.language]||value?.en||value?.km||'';
+function resetCatalogView(){catalogRequest++;catalogData=null;catalogDetail=null;catalogSelection.clear();catalogLoading=false;catalogForm=false;catalogPage=1;clearTimeout(catalogTimer)}
+function catalogParams(){return {mode:page==='newReleases'?'new':page,query:catalogQuery,kind:catalogKind,genre:catalogGenre,days:catalogDays,page:catalogPage}}
+async function loadCatalog(force=false){
+ if(!inCatalog()||!state.license.allowed)return;
+ const request=++catalogRequest;catalogLoading=true;
+ if(!catalogData)renderCatalog();
+ try{
+  const result=await api.catalogList(catalogParams(),force);
+  if(request!==catalogRequest||!inCatalog())return;
+  catalogData=result;catalogPage=result.page;
+  if(catalogDetail){try{catalogDetail=await api.catalogDetail(catalogDetail.id);if(request!==catalogRequest||!inCatalog())return;catalogSelection=new Set([...catalogSelection].filter(n=>catalogDetail.episodes.some(e=>e.number===n&&e.downloadable&&e.status==='available')))}catch{catalogDetail=null;catalogSelection.clear()}}
+ }catch(e){if(request===catalogRequest){catalogData={configured:!!state.catalogSource,error:errorCode(e),items:[],total:0,pages:1,page:1,genres:[]};catalogDetail=null}}
+ finally{if(request===catalogRequest){catalogLoading=false;if(inCatalog())renderCatalog()}}
+}
+function cover(t,rank=false){
+ return '<div class="catalog-cover"><span class="placeholder" aria-hidden="true">▰</span>'+(t.poster?'<img alt="" decoding="async" loading="lazy" src="honggua-catalog://poster/'+esc(t.id)+'">':'')+(rank&&t.rank?'<span class="rank">'+esc(t.rank)+'</span>':'')+'<span class="count">'+esc(t.episodeCount??t.episodes?.length??0)+' '+esc(T('catalogEpisodes'))+'</span></div>';
+}
+function sourceForm(source){return '<form class="catalog-source-form" id="catalog-source-form"><div class="field"><label for="catalog-source">'+esc(T('catalogSourceUrl'))+'</label><input type="url" id="catalog-source" required maxlength="2048" autocomplete="off" placeholder="https://…/catalog.json" value="'+esc(source||'')+'"></div><label class="check"><input type="checkbox" id="catalog-permission" required>'+esc(T('catalogPermission'))+'</label><div class="row">'+B('catalogConnect','catalog-connect','primary',catalogLoading)+(catalogData?.configured?B('cancel','catalog-cancel'): '')+'</div></form>'}
+function renderCatalog(){
+ if(!inCatalog())return;
+ const oldInput=$('catalog-search'),focus=oldInput===document.activeElement,caret=focus?oldInput.selectionStart:0;
+ if(catalogDetail){renderCatalogDetail();return}
+ if(!catalogData){$('view').innerHTML='<div class="empty" role="status">'+esc(T('loading'))+'</div>';if(!catalogLoading)void loadCatalog();return}
+ const d=catalogData,source=d.source||'';
+ if(!d.configured){$('view').innerHTML='<section class="panel"><h2>'+esc(T('catalogUnconfigured'))+'</h2><p>'+esc(T('catalogSetup'))+'</p>'+sourceForm('')+'</section>'+B('catalogGoLibrary','nav:library');return}
+ let html='<section class="panel"><div class="row space"><div><h2>'+esc(d.provider||T('catalogSource'))+'</h2><div class="catalog-status">'+esc(d.loadedAt?T('catalogLastSync')+': '+formatDate(d.loadedAt):source)+'</div></div><div class="controls">'+B('catalogRefresh','catalog-refresh','small',catalogLoading)+B('catalogChange','catalog-source-toggle','small')+B('catalogDisconnect','catalog-disconnect','small subtle',catalogLoading)+'</div></div>'+(catalogForm?sourceForm(source):'')+(d.error?'<p class="warning" role="alert">'+esc(T(d.error))+' '+esc(T('catalogOffline'))+'</p>':'')+'</section>';
+ html+='<section class="panel catalog-bar">'+field('catalogSearch','catalog-search','<input id="catalog-search" type="search" autocomplete="off" maxlength="200" value="'+esc(catalogQuery)+'" placeholder="'+esc(T('catalogSearch'))+'">')+field('category','catalog-kind','<select id="catalog-kind">'+options([['',T('catalogAllKinds')],...Object.entries(KIND_LABEL).map(([v,k])=>[v,T(k)])],catalogKind)+'</select>')+field('catalogAllGenres','catalog-genre','<select id="catalog-genre">'+options([['',T('catalogAllGenres')],...(d.genres||[]).map(([id,g])=>[id,localText(g)])],catalogGenre)+'</select>')+'</section>';
+ if(page==='newReleases')html+='<div class="row toolbar catalog-duration">'+[7,14,30,90].map(n=>'<button class="btn small '+(n===catalogDays?'on':'')+'" data-action="catalog-days:'+n+'">'+n+' '+esc(T('catalogDays'))+'</button>').join('')+'</div>';
+ html+='<div class="row space toolbar"><strong>'+esc(d.total||0)+' '+esc(T('catalogMatches'))+'</strong><span class="catalog-status" role="status">'+esc(catalogLoading?T('loading'):T('catalogPage')+' '+d.page+' / '+d.pages)+'</span></div>';
+ html+=(d.items||[]).length?'<div class="catalog-grid">'+d.items.map(t=>'<article class="catalog-item">'+cover(t,page==='ranking')+'<div class="catalog-card-body"><h3>'+esc(localText(t.title))+'</h3><div class="catalog-status">'+esc([T(KIND_LABEL[t.kind]),localText(t.genre),t.releaseDate].filter(Boolean).join(' · '))+'</div>'+(t.downloaded?'<div class="catalog-status">'+esc(T('catalogDownloaded'))+' '+esc(t.downloaded)+'/'+esc(t.episodeCount)+'</div>':'')+B('catalogDetails','catalog-title:'+t.id,'small')+'</div></article>').join('')+'</div>':'<div class="empty">'+esc(page==='ranking'?T('catalogNoRanking'):T('catalogEmpty'))+'</div>';
+ if(d.pages>1)html+='<div class="row catalog-pagination">'+B('previous','catalog-prev','',d.page<=1)+'<span>'+esc(d.page)+' / '+esc(d.pages)+'</span>'+B('next','catalog-next','',d.page>=d.pages)+'</div>';
+ $('view').innerHTML=html;
+ if(focus&&$('catalog-search')){$('catalog-search').focus();try{$('catalog-search').setSelectionRange(caret,caret)}catch{}}
+}
+function renderCatalogDetail(){
+ const t=catalogDetail,d=catalogData,can=e=>e.downloadable&&e.status==='available'&&!d?.error,available=t.episodes.filter(can);
+ $('view').innerHTML='<div class="row toolbar">'+B('catalogBack','catalog-back')+'</div><section class="panel catalog-detail">'+cover(t)+'<div><h2>'+esc(localText(t.title))+'</h2><p>'+esc([T(KIND_LABEL[t.kind]),localText(t.genre),t.releaseDate].filter(Boolean).join(' · '))+'</p><p>'+esc(localText(t.description))+'</p><p>'+esc(t.episodes.length)+' '+esc(T('catalogEpisodes'))+' · '+esc(t.episodes.filter(e=>e.status==='downloaded').length)+' '+esc(T('catalogDownloaded'))+'</p>'+B('catalogDownloadAll','catalog-download-all','primary',!available.length||busy)+'</div></section><section class="panel"><div class="row space"><h2>'+esc(T('catalogEpisodes'))+'</h2><div class="controls">'+B('catalogAll','catalog-all','small',!available.length)+B('catalogClear','catalog-clear','small')+'</div></div><div class="episode-grid">'+t.episodes.map(e=>'<label class="episode-option"><span><input type="checkbox" data-catalog-episode="'+e.number+'" '+(!can(e)?'disabled':'')+' '+(catalogSelection.has(e.number)&&can(e)?'checked':'')+'> '+esc(T('episode'))+' '+e.number+'</span><small>'+esc(localText(e.title))+'</small><span class="muted">'+esc(e.status==='downloaded'?T('catalogDownloaded'):e.status!=='available'?T(e.status):!e.downloadable?T('catalogUnavailable'):e.quality||T('catalogReady'))+'</span></label>').join('')+'</div><div class="catalog-download-bar"><strong id="catalog-selected">'+esc(T('selected'))+' '+catalogSelection.size+'</strong>'+B('catalogDownload','catalog-download','primary',!catalogSelection.size||busy)+'</div></section>';
+}
+async function openCatalogTitle(id){
+ const request=++catalogRequest;try{const t=await api.catalogDetail(id);if(request!==catalogRequest||!inCatalog())return;catalogDetail=t;catalogSelection.clear();catalogLoading=false;renderCatalog()}catch(e){if(request===catalogRequest){catalogLoading=false;toast(errorText(e),true)}}
+}
+async function configureCatalog(source){
+ if(busy)return;busy=true;
+ try{const result=await api.catalogConfigure(source,true);if(!inCatalog()||!state.license.allowed)return;resetCatalogView();catalogQuery='';catalogKind='';catalogGenre='';catalogData=result;renderCatalog();if(result.error)toast(T(result.error),true)}
+ catch(e){toast(errorText(e),true)}
+ finally{busy=false}
+}
+async function downloadCatalog(all=false){
+ if(busy||!catalogDetail)return;const id=catalogDetail.id;
+ const numbers=all?catalogDetail.episodes.filter(e=>e.downloadable&&e.status==='available').map(e=>e.number):[...catalogSelection];
+ if(!numbers.length||!confirm(T('catalogQueue')))return;
+ busy=true;try{const s=await api.catalogDownload(id,numbers,true);setState(s);setPage('queue');toast(T('done'))}catch(e){toast(errorText(e),true)}finally{busy=false}
+}
+
+function nav(){ $('sidebar').innerHTML='<div class="brand"><div class="mark"><img alt="" src="../assets/icon.png"></div><div><b>Honggua<br>Movie Manager</b><small>v'+esc(state.version)+'</small></div></div><div class="nav">'+pages.slice(0,-2).map(navItem).join('')+'</div><div class="nav bottom-nav">'+pages.slice(-2).map(navItem).join('')+'</div>'; }
+function navItem([key,icon]){const locked=!state.license.allowed&&LOCKED_PAGES.includes(key);return '<button '+(locked?'disabled':'')+' data-action="nav:'+key+'" class="'+(page===key?'active':'')+'" title="'+esc(T(key))+'"><span class="ico" aria-hidden="true">'+icon+'</span><span class="label">'+esc(T(key))+'</span></button>'}
 function renderHeader(){const heading=page==='add'?'addTitle':page;$('top').innerHTML='<div class="heading"><h1>'+esc(T(heading))+'</h1><p>'+esc(T(page+'Desc'))+'</p></div><div class="controls"><button class="btn access-indicator" data-action="nav:market">'+esc(T(state.license.status)+(state.license.status==='trial'?' · '+state.license.daysRemaining+' '+T('daysLeft'):''))+'</button><button class="btn langbutton" data-action="language">'+(state.language==='en'?'ខ្មែរ':'EN')+'</button><button class="btn" data-action="theme" title="'+esc(T('theme'))+'">'+(state.theme==='dark'?'☀':'☾')+'</button></div>';document.documentElement.lang=state.language;document.documentElement.dataset.theme=state.theme;$('footer').textContent='Honggua Movie Manager v'+state.version+' · Ton Samith'}
-function render(){if(!loaded){$('view').textContent=T('loading');return}if(!state.license.allowed&&['library','add','player','queue'].includes(page))page='market';nav();renderHeader();if(page==='library')renderLibrary();else if(page==='add')renderAdd();else if(page==='player')renderPlayer();else if(page==='queue')renderQueue();else if(page==='settings')renderSettings();else if(page==='market')renderMarket();else renderAbout();}
-function setPage(p){if(!state.license.allowed&&['library','add','player','queue'].includes(p)){p='market';toast(T('ACCESS_REQUIRED'),true)}if(page==='player'&&p!=='player')savePosition();page=p;showAgreement=false;render()}
+function render(){if(!loaded){$('view').textContent=T('loading');return}if(!state.license.allowed&&LOCKED_PAGES.includes(page))page='market';nav();renderHeader();if(inCatalog())renderCatalog();else if(page==='library')renderLibrary();else if(page==='add')renderAdd();else if(page==='player')renderPlayer();else if(page==='queue')renderQueue();else if(page==='settings')renderSettings();else if(page==='market')renderMarket();else renderAbout();}
+function setPage(p){const wasCatalog=inCatalog();if(!state.license.allowed&&LOCKED_PAGES.includes(p)){p='market';toast(T('ACCESS_REQUIRED'),true)}if(page==='player'&&p!=='player')savePosition();page=p;showAgreement=false;if(inCatalog()||wasCatalog)resetCatalogView();render()}
 function setState(s,full=false){const old=state.license,wasLoaded=loaded;state=s;loaded=true;selected=new Set([...selected].filter(id=>state.media.some(m=>m.id===id)));const changed=JSON.stringify(old)!==JSON.stringify(s.license);
  if(old.status==='agreement_required'&&s.license.status!=='agreement_required')showAgreement=false;
- if(!s.license.allowed&&old.allowed){const video=$('video');if(video){video.pause();video.removeAttribute('src');video.load()}playing=null;page='market';render();return}
- if(!wasLoaded||full||(!old.allowed&&s.license.allowed)||(old.status==='agreement_required'&&s.license.status!=='agreement_required')){if(!old.allowed&&s.license.allowed&&page==='market')page='library';render();return}
+ if(!s.license.allowed&&old.allowed){const video=$('video');if(video){video.pause();video.removeAttribute('src');video.load()}playing=null;resetCatalogView();page='market';render();return}
+ if(!wasLoaded||full||(!old.allowed&&s.license.allowed)||(old.status==='agreement_required'&&s.license.status!=='agreement_required')){if(!old.allowed&&s.license.allowed&&page==='market'){page='browse';resetCatalogView()}render();return}
  if(page==='library'&&!editing&&document.activeElement!==$('search')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))renderLibrary();if(page==='queue')renderQueue();
  if(changed){renderHeader();nav();if(page==='market'&&!$('license-key')?.value&&!$('agree')?.checked)renderMarket()}
 }
@@ -86,7 +146,12 @@ let toastTimer;function toast(msg,error=false){const el=$('toast');el.textConten
 function errorCode(e){return String(e?.message||'').match(/\b[A-Z][A-Z_]{3,}\b/g)?.find(k=>window.messages.en[k])||'OPERATION_FAILED'}
 function errorText(e){return T(errorCode(e))}
 async function task(fn,full=false){if(busy)return;busy=true;try{const result=await fn();if(result?.media)setState(result,full);toast(T('done'));}catch(e){toast(errorText(e),true)}finally{busy=false}}
+document.addEventListener('input',e=>{if(e.target.id==='catalog-search'){catalogQuery=e.target.value;catalogPage=1;clearTimeout(catalogTimer);catalogTimer=setTimeout(()=>void loadCatalog(),350)}})
+document.addEventListener('submit',e=>{if(e.target.id==='catalog-source-form'){e.preventDefault();if($('catalog-permission')?.checked)void configureCatalog($('catalog-source').value.trim());else toast(T('CATALOG_NOT_ALLOWED'),true)}})
 document.addEventListener('change',e=>{const field=e.target.id;
+ if(field==='catalog-kind'||field==='catalog-genre'){if(field==='catalog-kind')catalogKind=e.target.value;else catalogGenre=e.target.value;catalogPage=1;void loadCatalog();return}
+ if(e.target.dataset.catalogEpisode){const n=Number(e.target.dataset.catalogEpisode);e.target.checked?catalogSelection.add(n):catalogSelection.delete(n);$('catalog-selected').textContent=T('selected')+' '+catalogSelection.size;document.querySelector('[data-action="catalog-download"]').disabled=!catalogSelection.size;return}
+
  if(field==='agree'){const accept=document.querySelector('[data-action="accept"]');if(accept)accept.disabled=!e.target.checked||!agreementText||agreementLoading||agreementError;return}
  if(field==='collection-filter'){collectionFilter=e.target.value;renderLibrary();return}
  if(field==='category-filter'){categoryFilter=e.target.value;renderLibrary();return}
@@ -96,6 +161,15 @@ document.addEventListener('change',e=>{const field=e.target.id;
  const id=e.target.dataset.select;if(id){const mode=$('mergeMode')?.value||'fast';e.target.checked?selected.add(id):selected.delete(id);renderLibrary();$('mergeMode').value=mode}});
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const [a,id]=el.dataset.action.split(':');
+ if(a==='catalog-connect'){if(!$('catalog-source')?.reportValidity()||!$('catalog-permission')?.checked){toast(T('CATALOG_NOT_ALLOWED'),true);return}await configureCatalog($('catalog-source').value.trim());return}
+ if(a==='catalog-source-toggle'||a==='catalog-cancel'){catalogForm=!catalogForm;renderCatalog();return}
+ if(a==='catalog-disconnect'){if(confirm(T('catalogDisconnectConfirm')))await configureCatalog('');return}
+ if(a==='catalog-refresh'){await loadCatalog(true);return}
+ if(a==='catalog-prev'||a==='catalog-next'||a==='catalog-days'){if(a==='catalog-days'){catalogDays=Number(id);catalogPage=1}else catalogPage+=a==='catalog-next'?1:-1;await loadCatalog();return}
+ if(a==='catalog-title'){await openCatalogTitle(id);return}
+ if(a==='catalog-back'){catalogDetail=null;catalogSelection.clear();renderCatalog();return}
+ if(a==='catalog-all'||a==='catalog-clear'){catalogSelection=new Set(a==='catalog-all'?catalogDetail.episodes.filter(e=>e.downloadable&&e.status==='available'&&!catalogData?.error).map(e=>e.number):[]);renderCatalogDetail();return}
+ if(a==='catalog-download'||a==='catalog-download-all'){await downloadCatalog(a==='catalog-download-all');return}
  if(a==='nav'){setPage(id);return}if(a==='accept'){if(!agreementText||agreementLoading||agreementError||!$('agree')?.checked){toast(T('AGREEMENT_REQUIRED'),true);return}await task(()=>api.acceptAgreement(),true);return}if(a==='agreement'){page='market';await showTerms();return}if(a==='agreement-retry'){await showTerms();return}if(a==='trial-retry'){await task(()=>api.refreshTrial(),true);return}if(a==='close-agreement'){showAgreement=false;renderMarket();return}if(a==='open-files'){await task(()=>api.openDownloads());return}if(a==='clear'){selected.clear();renderLibrary();return}if(a==='play'){savePosition();playing=id;setPage('player');return}if(a==='next'||a==='previous'){step(a==='next'?1:-1);return}
  if(a==='language'){savePosition();await task(()=>api.settings({language:state.language==='en'?'km':'en'}),true);return}
  if(a==='theme'){savePosition();await task(()=>api.settings({theme:state.theme==='dark'?'light':'dark'}),true);return}
@@ -133,3 +207,4 @@ document.addEventListener('click',async e=>{
 window.addEventListener('beforeunload',savePosition);
 api.state().then(s=>setState(s,true)).catch(e=>toast(errorText(e),true));
 api.onState(s=>setState(s));
+setInterval(()=>{if(inCatalog()&&state.license.allowed&&!catalogLoading&&!catalogForm&&!catalogDetail&&catalogData?.configured&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))void loadCatalog()},60000);

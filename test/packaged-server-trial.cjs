@@ -40,7 +40,7 @@ function installTrialFixture(_electron,{secret,originalStart,offset=0,offline=fa
   assert.equal((await page.evaluate(()=>window.honggua.state())).license.allowed,false);
   await instance.evaluate(()=>{global.__trialQA.offline=false});
   await page.getByRole('button',{name:'Verify free trial'}).click();
-  await page.getByRole('heading',{name:'Library',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Browse',exact:true}).waitFor();
   const first=await page.evaluate(()=>window.honggua.state()),q=await instance.evaluate(()=>global.__trialQA);
   assert.equal(first.license.daysRemaining,7);assert.equal(first.license.trialEndsAt,q.start+7*DAY);assert.equal(first.license.trialVerifiedUntil,q.start+DAY);
   assert.match(q.device,/^[a-f0-9]{64}$/);
@@ -52,7 +52,7 @@ function installTrialFixture(_electron,{secret,originalStart,offset=0,offline=fa
   const expired=await page.evaluate(()=>window.honggua.state()),second=await instance.evaluate(()=>global.__trialQA);
   assert.equal(second.device,q.device);assert.equal(expired.license.trialEndsAt,first.license.trialEndsAt);assert.equal(expired.license.allowed,false);
   await page.locator('#license-key').fill('BAM-'+'A'.repeat(48));await page.getByRole('button',{name:'Activate license',exact:true}).click();
-  await page.getByRole('heading',{name:'Library',exact:true}).waitFor();assert.equal((await page.evaluate(()=>window.honggua.state())).license.status,'licensed');
+  await page.getByRole('heading',{name:'Browse',exact:true}).waitFor();assert.equal((await page.evaluate(()=>window.honggua.state())).license.status,'licensed');
   await page.locator('#sidebar [data-action="nav:market"]').click();
   await page.evaluate(()=>window.confirm=()=>true);await page.getByRole('button',{name:'Deactivate device'}).click();
   await page.getByRole('heading',{name:'Your free trial has ended'}).waitFor();
