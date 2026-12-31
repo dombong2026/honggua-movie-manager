@@ -5,7 +5,7 @@ const {installBambodiaFixture}=require('./bambodia-fixture.cjs');
 const {_electron:electron}=require('playwright'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
 const DAY=86400000;
 function installTrialFixture(_electron,{secret,originalStart,offset=0,offline=false}){
- const crypto=require('node:crypto'),old=global.fetch,real=Date.now.bind(Date);
+ const crypto=process.getBuiltinModule('crypto'),old=global.fetch,real=Date.now.bind(Date);
  Date.now=()=>real()+offset;
  global.__trialQA={start:originalStart,device:null,calls:0,offline};
  global.fetch=async(input,options={})=>{

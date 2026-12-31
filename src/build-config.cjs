@@ -7,6 +7,7 @@ function validateBuildConfig(config){
  if(!['server-trial-qa','staging-qa','production'].includes(config.releaseChannel)||config.trialMode!=='server')throw Error('Server trial is required');
  if(config.releaseChannel==='production'&&origin!==C.BAMBODIA)throw Error('Production host must be Bambodia');
  if(config.releaseChannel==='staging-qa'&&origin===C.BAMBODIA)throw Error('Staging must use a dedicated host');
+ if(typeof config.trialPublicKey!=='string'||!/^-----BEGIN PUBLIC KEY-----\r?\n[\s\S]+-----END PUBLIC KEY-----\s*$/.test(config.trialPublicKey))throw Error('Only a public verification key may be packaged');
  const publicKey=crypto.createPublicKey(config.trialPublicKey);
  if(publicKey.asymmetricKeyType!=='ed25519')throw Error('Ed25519 verification key required');
  return {...config,origin,publicKey};

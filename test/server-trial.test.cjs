@@ -46,6 +46,7 @@ test('server-required staging configuration pins HTTPS host, product and public 
  assert.equal(validateBuildConfig(staging).origin,'https://staging.example.test');
  assert.throws(()=>validateBuildConfig({...staging,trialMode:'local-qa'}));
  assert.throws(()=>validateBuildConfig({...staging,trialPublicKey:null}));
+ assert.throws(()=>validateBuildConfig({...staging,trialPublicKey:pair.privateKey.export({type:'pkcs8',format:'pem'})}));
  assert.throws(()=>validateBuildConfig({...staging,bambodiaOrigin:'https://bambodia.com'}));
  assert.throws(()=>validateBuildConfig({...staging,releaseChannel:'production'}));
  assert.throws(()=>validateBuildConfig({...staging,bambodiaOrigin:'http://staging.example.test'}));
