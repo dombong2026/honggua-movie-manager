@@ -3,3 +3,5 @@ dist/
 *.log
 *.part
 .env
+qa-sandbox-evidence/
+isolated-bambodia/

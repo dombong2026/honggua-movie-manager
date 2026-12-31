@@ -44,8 +44,7 @@ npm run test:desktop
 npm run build:win -- --publish never
 ```
 
-Tests use generated synthetic clips; activation tests model real contract
-responses without real charges or test credentials. Native QA uses a separate
+Tests use generated synthetic clips. The Windows candidate workflow first runs the actual pinned Bambodia Laravel checkout, verified simulated Stripe payment, fulfillment, and device licensing in a disposable database for product 210372609. It requires sanitized server responses for Windows native and installed-app QA, without real charges or merchant credentials. See [Bambodia integration and sandbox](docs/BAMBODIA.md). Native QA uses a separate
 test launcher to control time; only on Linux it substitutes test encryption. Device endpoint responses are simulated in isolated QA, including requests made by the installed app.
 Windows QA uses actual Electron OS encryption. The launcher is excluded
 from the installer; there is no production clock override/test unlock switch.

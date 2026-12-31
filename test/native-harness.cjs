@@ -8,5 +8,6 @@ if(process.platform==='linux'){
  safeStorage.encryptString=s=>{const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv);return Buffer.concat([iv,c.update(s,'utf8'),c.final(),c.getAuthTag()])};
  safeStorage.decryptString=b=>{const d=crypto.createDecipheriv('aes-256-gcm',key,b.subarray(0,12));d.setAuthTag(b.subarray(-16));return Buffer.concat([d.update(b.subarray(12,-16)),d.final()]).toString('utf8')};
 }
-require('./bambodia-fixture.cjs').installBambodiaFixture();
+const report=process.env.HGM_SANDBOX_REPORT?require('./bambodia-sandbox/verify-report.cjs').loadReport(process.env.HGM_SANDBOX_REPORT):null;
+require('./bambodia-fixture.cjs').installBambodiaFixture(null,report);
 require('../src/main.cjs');

@@ -39,8 +39,7 @@ Automated tests use exact API response fixtures and synthetic media; no live
 customer license or payment credential is stored or charged. The Windows
 installer is tested with fresh-profile onboarding and device requests at its
 actual renderer/IPC/client/storage boundary using simulated HTTPS responses.
-A credential-free production route probe is independent of those deterministic
-tests. It cannot certify a successful purchase, license issuance, or activation.
+An isolated server test does not certify a successful hosted payment or production license issuance. The production listing and provider remain separate launch gates.
 
 Before selling: confirm published listing and approved Windows ZIP release,
 correct active license definition, clean malware scan and rights review;
@@ -51,3 +50,44 @@ server-authoritative trial if required. The current local trial persists across
 ordinary reinstalls preserving the profile but is not server-enforced against
 profile deletion or OS reinstallation. No secrets, actual buyer keys or signing
 material belong in the public repository, artifacts, chat, or CI logs.
+
+## Repeatable, isolated payment sandbox
+
+The Windows candidate workflow checks out Bambodia Laravel at immutable
+commit `da3226856b9efae502477f221baab351043935de`. It creates a temporary
+SQLite in-memory database and isolated file storage with synthetic actors,
+product ID 210372609, USD 25.00 Regular License, version 0.0.1 and Windows x64.
+No production environment, payment credentials, real licenses, or customer
+records are used. Stripe transport is simulated, not connected to Stripe's
+hosted test environment. The application verifies the webhook signature,
+amount, currency and order binding, fulfills only verified payment, and
+enforces idempotent single fulfillment and device slots. A sanitized report
+from the actual API responses is required by the desktop and installed-app
+tests. Test scripts and evidence are excluded from the installer.
+
+For a genuine hosted payment sandbox, provision a separate HTTPS Bambodia
+staging deployment with a new database, APP_KEY, storage, cache and queues.
+Use a separate test-only buyer and seller, a test-only product with this public
+ID (in the staging database only), Stripe test credentials and corresponding
+test webhook endpoint/signing secret configured privately, or officially
+supported test Bakong credentials. Keep live gateways disabled; never change
+global production payment mode or reuse production buyer records. Verify
+payment, fulfillment and activation from the staging host before promoting
+any build. The current production client is pinned to bambodia.com; use a
+separately labeled, explicitly allowlisted staging QA build to reach the
+staging host, keeping customer builds pinned to production. Do not trust
+an arbitrary endpoint supplied in settings or paste secret keys into chat.
+
+## Marketplace draft checklist
+
+- Exact display title: Honggua Movie Manager; author Ton Samith.
+- Public ID: 210372609; product version 0.0.1; Windows x64; Regular License.
+- Preserve the existing price; confirm USD 25.00 with listing owner before sale.
+- Required static preview plus product description, support/contact information,
+  trial disclosure, and approved bilingual EULA.
+- Prepare a ZIP containing the final signed Setup.exe, SHA-256 manifest,
+  license and third-party notices; verify signature and clean malware scan.
+- Record rights provenance and evidence based on actual review; upload the final
+  immutable release, obtain administrative approval, verify sandbox and then
+  publish only after all launch gates pass. An unsigned integration candidate
+  is not the approved original product.

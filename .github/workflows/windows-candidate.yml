@@ -1,4 +1,4 @@
-name: Commercial Windows candidate QA
+name: Honggua Movie Manager Windows sandbox QA
 on:
   push:
     branches: [commercial-v0.0.1]
@@ -8,7 +8,69 @@ on:
 permissions:
   contents: read
 jobs:
+  bambodia-sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HGM_ISOLATED_SANDBOX: '1'
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_URL: http://127.0.0.1
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
+      COMMERCE_WORKSPACES_ENABLED: 'true'
+      COMMERCE_PAYMENTS_ENABLED: 'true'
+      COMMERCE_LIVE_GATEWAYS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bambodia168-sys/bambodialaravel
+          ref: da3226856b9efae502477f221baab351043935de
+          path: isolated-bambodia
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, pdo_sqlite, fileinfo, xml, curl, zip, gd
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare disposable Laravel checkout
+        working-directory: isolated-bambodia
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "da3226856b9efae502477f221baab351043935de"
+          cp .env.example .env
+          composer install --prefer-dist --no-interaction --no-progress
+          php artisan key:generate
+          mkdir -p database
+          cp "$GITHUB_WORKSPACE/test/bambodia-sandbox/HongguaPurchaseSandboxTest.php" tests/Feature/
+      - name: Execute actual marketplace purchase, fulfillment and device APIs
+        working-directory: isolated-bambodia
+        run: |
+          set -euo pipefail
+          export HGM_SANDBOX_REPORT="$RUNNER_TEMP/honggua-sandbox-report.json"
+          php -l tests/Feature/HongguaPurchaseSandboxTest.php
+          php artisan test --filter HongguaPurchaseSandboxTest
+          test -s "$HGM_SANDBOX_REPORT"
+          node "$GITHUB_WORKSPACE/test/bambodia-sandbox/verify-report.cjs" "$HGM_SANDBOX_REPORT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Honggua-Bambodia-isolated-sandbox-evidence
+          path: ${{ runner.temp }}/honggua-sandbox-report.json
+          if-no-files-found: error
+          retention-days: 14
   windows:
+    needs: bambodia-sandbox
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -17,6 +79,12 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: Honggua-Bambodia-isolated-sandbox-evidence
+          path: qa-sandbox-evidence
+      - name: Verify isolated server evidence
+        run: node test/bambodia-sandbox/verify-report.cjs qa-sandbox-evidence/honggua-sandbox-report.json
       - name: Install dependencies
         run: npm ci
       - name: Dependency security audit
@@ -44,17 +112,18 @@ jobs:
       - name: Bilingual interface QA
         run: npm run test:ui
       - name: Native Electron smoke QA
+        env:
+          HGM_SANDBOX_REPORT: ${{ github.workspace }}/qa-sandbox-evidence/honggua-sandbox-report.json
         run: npm run test:desktop
       - name: Ensure pinned integration QA configuration
         run: node -e "const c=require('./src/commercial-config.json'); if(c.productId !== '210372609' || c.marketplaceEnabled !== true || c.releaseChannel !== 'integration-qa') throw Error('This workflow builds only the pinned integration QA candidate')"
-      - name: Credential-free live Bambodia route probe (not checkout QA)
-        continue-on-error: true
-        run: node test/live-probe.cjs
       - name: Build unsigned NSIS candidate (no publication)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run build:win -- --publish never
-      - name: Installer integrity, fresh trial and simulated paid device flow QA
+      - name: Installer integrity, fresh trial and isolated paid device flow QA
+        env:
+          HGM_SANDBOX_REPORT: ${{ github.workspace }}/qa-sandbox-evidence/honggua-sandbox-report.json
         shell: pwsh
         run: |
           $installer = Get-ChildItem dist/Honggua-Movie-Manager-Setup-0.0.1.exe
@@ -73,9 +142,10 @@ jobs:
           if ($uninstall.ExitCode -ne 0) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: Honggua-Movie-Manager-v0.0.1-unsigned-Bambodia-integration-QA
+          name: Honggua-Movie-Manager-v0.0.1-unsigned-isolated-sandbox-QA
           path: |
             dist/Honggua-Movie-Manager-Setup-0.0.1.exe
             dist/SHA256.txt
+            qa-sandbox-evidence/honggua-sandbox-report.json
           if-no-files-found: error
           retention-days: 14
