@@ -1,7 +1,10 @@
 {
   "productId": "210372609",
-  "agreementVersion": "2026-12-31-candidate",
+  "agreementVersion": "2026-12-31-regular-v1",
   "trialDays": 7,
   "marketplaceEnabled": true,
-  "releaseChannel": "integration-qa"
+  "releaseChannel": "integration-qa",
+  "trialMode": "local-qa",
+  "trialPublicKey": null,
+  "bambodiaOrigin": "https://bambodia.com"
 }

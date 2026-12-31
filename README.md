@@ -10,7 +10,7 @@ GPL edition on the main branch.
 កំណែនេះដាច់ដោយឡែកពីកំណែ GPL នៅសាខា main។
 
 ## Access model | សិទ្ធិប្រើប្រាស់
-- Accept the bilingual candidate EULA to begin a seven-day (168-hour) trial.
+- Accept the bilingual owner-confirmed EULA draft to begin a seven-day (168-hour) trial.
 - During the trial: authorized local media import, searchable library,
   folder scanning, collections/categories/episode numbers, watch status, filtered range selection,
   batch public HTTPS downloads with filename presets, queue pause/retry, collection playback and
@@ -27,7 +27,7 @@ GPL edition on the main branch.
 - Windows OS-encrypted trial and credentials persist across ordinary restarts
   and uninstall/reinstall retaining application data. Two copies detect or
   recover ordinary corruption. A high-water clock and monotonic elapsed time
-  deter ordinary clock rollback. They are NOT a tamper-proof server trial. The integration QA candidate pins Bambodia product ID 210372609; it uses local evaluation state and the actual hosted checkout/device endpoints only for authorized QA. Production eligibility and purchase acceptance remain controlled by Bambodia.
+  deter ordinary clock rollback. The private integration QA installer still uses local trial state for testing while staging is unavailable. The server-required mode implements signed 24-hour leases and the same seven-day initial date across clean app profiles on the same Windows installation. It fails closed without signed authorization; no local fallback. The Bambodia server branch and client must be configured together before staging or production. This is not hardware attestation.
 - Expiration never deletes user media. Separate user-data directory and
   app ID prevent interference with the GPL edition.
 
@@ -44,7 +44,7 @@ npm run test:desktop
 npm run build:win -- --publish never
 ```
 
-Tests use generated synthetic clips. The Windows candidate workflow first runs the actual pinned Bambodia Laravel checkout, verified simulated Stripe payment, fulfillment, and device licensing in a disposable database for product 210372609. It requires sanitized server responses for Windows native and installed-app QA, without real charges or merchant credentials. See [Bambodia integration and sandbox](docs/BAMBODIA.md). Native QA uses a separate
+Tests use generated synthetic clips. The Windows candidate workflow first runs the actual pinned Bambodia Laravel server trial and checkout, verified simulated Stripe payment, fulfillment, and device licensing in a disposable database for product 210372609. It requires sanitized server responses for Windows native and installed-app QA, without real charges or merchant credentials. See [Bambodia integration and sandbox](docs/BAMBODIA.md). Native QA uses a separate
 test launcher to control time; only on Linux it substitutes test encryption. Device endpoint responses are simulated in isolated QA, including requests made by the installed app.
 Windows QA uses actual Electron OS encryption. The launcher is excluded
 from the installer; there is no production clock override/test unlock switch.
@@ -56,16 +56,16 @@ from the installer; there is no production clock override/test unlock switch.
    until the complete production flow has been independently verified. The desktop renderer cannot change the ID.
 2. Verify hosted checkout and live activate/validate/deactivate/revocation,
    using authorized test licenses and the intended Bambodia plan.
-3. Complete server-authoritative trial deployment and verify reinstalls, expiry,
+3. Deploy the implemented server-authoritative trial to isolated staging and verify reinstalls, expiry,
    offline behavior, privacy and abuse controls in a private staging environment.
-4. Obtain legal review of the bilingual candidate EULA, verify ownership of
+4. Obtain legal review of the bilingual owner-confirmed EULA draft, verify ownership of
    original source and third-party license compliance, and complete checkout terms.
-5. Sign and test the Windows installer on the target hardware.
+5. Windows Authenticode signing is deferred by owner instruction. Test the installer on target hardware and disclose unsigned distribution; the deferment does not waive the marketplace scan/rights review.
 6. Move commercial development to a private repository before sensitive
    commercial source or configuration is added. The current branch is public
    at the owner's express instruction; no keys, credentials or secrets are stored.
 
-No changes to the Bambodia production site or the GPL branch were performed.
+No changes to production payment settings, Bambodia main code, the GPL branch or existing customer records were performed. The Bambodia trial implementation is on a separate branch.
 No release publication or auto-update is enabled.
 
 ## License and source provenance | អាជ្ញាបណ្ណ និងប្រភព

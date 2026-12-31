@@ -120,16 +120,17 @@ async function mediaResponse(file,request){
 }
 
 const BAMBODIA='https://bambodia.com';
+function marketplaceOrigin(value){try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||u.origin!==value)fail('PRODUCT_NOT_CONFIGURED');return u.origin}catch{fail('PRODUCT_NOT_CONFIGURED')}}
 function licenseHeaders(productId,key,device){parseProductId(productId);validateLicenseKey(key);if(!/^[a-f0-9]{64}$/.test(device))fail('INVALID_DEVICE');return {'Authorization':'Bearer '+key,'X-Bambodia-Product':productId,'X-Bambodia-Installation-Key':device,'Accept':'application/json','Content-Type':'application/json'};}
 function retryDelay(response){
   const raw=response.headers?.get('retry-after');if(!raw)return 60000;
   const n=/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-Date.now();
   return Number.isFinite(n)?Math.min(900000,Math.max(1000,n)):60000;
 }
-async function licenseRequest(action,productId,key,device,fetcher=fetch){
+async function licenseRequest(action,productId,key,device,fetcher=fetch,origin=BAMBODIA){
   if(!['activate','validate','deactivate'].includes(action))fail('INVALID_ACTION');
   const headers=licenseHeaders(productId,key,device);
-  let response;try{response=await fetcher(BAMBODIA+'/api/v1/licenses/device/'+action,{method:'POST',headers,body:'{}',redirect:'error',signal:AbortSignal.timeout(12000)});}catch{fail('LICENSE_NETWORK')}
+  let response;try{response=await fetcher(marketplaceOrigin(origin)+'/api/v1/licenses/device/'+action,{method:'POST',headers,body:'{}',redirect:'error',signal:AbortSignal.timeout(12000)});}catch{fail('LICENSE_NETWORK')}
   if(response.status!==200){
     if([401,403].includes(response.status))fail('LICENSE_REJECTED');
     if(response.status===409)fail('LICENSE_CONFLICT');
@@ -146,4 +147,4 @@ async function licenseRequest(action,productId,key,device,fetcher=fetch){
   if(!Number.isSafeInteger(seconds)||seconds<=0)fail('LICENSE_RESPONSE_INVALID');
   return {status:expected,tier:data.tier,checkAgainSeconds:Math.min(21600,seconds),checkedAt:new Date().toISOString()};
 }
-module.exports={MEDIA,MAX_BYTES,INITIAL,Store,parseState,safeName,validMedia,parseMediaUrl,publicLookup,downloadMedia,mergeMedia,transcodeMedia,mediaResponse,parseProductId,validateLicenseKey,licenseHeaders,licenseRequest,BAMBODIA,fail};
+module.exports={MEDIA,MAX_BYTES,INITIAL,Store,parseState,safeName,validMedia,parseMediaUrl,publicLookup,downloadMedia,mergeMedia,transcodeMedia,mediaResponse,parseProductId,validateLicenseKey,licenseHeaders,licenseRequest,BAMBODIA,marketplaceOrigin,fail};

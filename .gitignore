@@ -5,3 +5,5 @@ dist/
 .env
 qa-sandbox-evidence/
 isolated-bambodia/
+
+server-trial-qa-dist/

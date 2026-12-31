@@ -3,13 +3,13 @@ const {app,BrowserWindow,ipcMain,dialog,protocol,shell,safeStorage}=require('ele
 const fs=require('node:fs');const fsp=fs.promises;
 const path=require('node:path');
 const crypto=require('node:crypto');const C=require('./core.cjs'),L=require('./library.cjs');
-const {AccessController,EncryptedStore}=require('./access.cjs'),config=require('./commercial-config.json');
+const {AccessController,EncryptedStore}=require('./access.cjs'),config=require('./build-config.cjs').validateBuildConfig(require('./commercial-config.json')),T=require('./trial.cjs');
 const {readAgreement}=require('./legal.cjs');
 const agreement=()=>readAgreement({isPackaged:app.isPackaged,resourcesPath:process.resourcesPath});
 // Keep the existing proprietary edition's profile and app identity across the display-name change.
 app.setName('Honggua Movie Manager');
 if(!app.commandLine.hasSwitch('user-data-dir')){
- const profile=path.join(app.getPath('appData'),'Honggua Movie Manager Commercial');
+ const profile=path.join(app.getPath('appData'),config.releaseChannel==='staging-qa'?'Honggua Movie Manager Staging QA':config.releaseChannel==='server-trial-qa'?'Honggua Movie Manager Server Trial QA':'Honggua Movie Manager Commercial');
  fs.mkdirSync(profile,{recursive:true});app.setPath('userData',profile);
 }
 const acquired=process.platform==='linux'?true:app.requestSingleInstanceLock();if(!acquired)app.quit();
@@ -48,6 +48,7 @@ function enforceRevocation(){
 function tick(){
  if(quitting||!access)return;enforceRevocation();const current=JSON.stringify(access.snapshot());
  if(current!==lastAccess){lastAccess=current;update(false)}
+ if(access.shouldRefreshTrial())access.refreshTrial().catch(()=>{}).finally(()=>{if(!quitting){enforceRevocation();update(false)}});
  if(access.shouldCheck())access.license('validate').catch(()=>{}).finally(()=>{if(!quitting){enforceRevocation();update(false)}});
 }
 function register(name,fn){ipcMain.handle(name,async(event,...args)=>{
@@ -63,7 +64,8 @@ function guardedResponse(response){
 app.whenReady().then(async()=>{
  if(!acquired)return;
  store=new C.Store(path.join(app.getPath('userData'),'state.json'));
- access=new AccessController({store:new EncryptedStore(path.join(app.getPath('userData'),'commercial-access'),safeStorage),productId:config.marketplaceEnabled===true?config.productId:'',agreementVersion:config.agreementVersion,request:C.licenseRequest});
+ const trialService=config.trialMode==='server'?{device:await T.fingerprint().catch(()=>null),request:(product,device)=>T.requestTrial(product,device,fetch,config.origin),verify:(token,product,device,now)=>T.verifyGrant(token,product,device,config.publicKey,now)}:null;
+ access=new AccessController({store:new EncryptedStore(path.join(app.getPath('userData'),'commercial-access'),safeStorage),productId:config.marketplaceEnabled===true?config.productId:'',agreementVersion:config.agreementVersion,trialService,request:(action,product,key,device)=>C.licenseRequest(action,product,key,device,fetch,config.origin)});
  state().directory ||= path.join(app.getPath('downloads'),'Honggua Movie Manager');
  // Files from interrupted sessions are never treated as complete.
  for(const j of state().jobs){if(j.status==='paused'&&j.file?.endsWith('.part')===false){try{fs.rmSync(j.file+'.part',{force:true})}catch{}}}
@@ -82,7 +84,8 @@ app.whenReady().then(async()=>{
  win.setMenuBarVisibility(false);win.loadFile(path.join(__dirname,'index.html'));
  register('state',()=>snapshot());
  register('agreement',agreement);
- register('accept-agreement',()=>{agreement();access.accept();update(false);return snapshot()});
+ register('accept-agreement',async()=>{agreement();access.accept();try{if(trialService)await access.refreshTrial();return snapshot()}finally{update(false)}});
+ register('refresh-trial',async()=>{try{await access.refreshTrial();return snapshot()}finally{update(false)}});
  register('open-downloads',async()=>{await fsp.mkdir(state().directory,{recursive:true});await shell.openPath(state().directory);return true});
  register('import',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:state().language==='km'?'មេឌៀ':'Media',extensions:[...C.MEDIA].map(x=>x.slice(1))}]});if(!r.canceled){access.requireAccess();for(const file of r.filePaths)addFile(file);update()}return snapshot()});
  register('queue',(rows,authorized,meta={},filename='title')=>{if(authorized!==true||!Array.isArray(rows)||state().jobs.length+rows.length>1000)C.fail('INVALID_SELECTION');const jobs=L.batchRows(rows,meta,filename).map(r=>{const u=C.parseMediaUrl(r.url);const title=C.safeName(r.title||decodeURIComponent(path.basename(u.pathname,path.extname(u.pathname))));const id=crypto.randomUUID();return {...L.metadata(r),id,title,url:u.href,file:path.join(state().directory,(r.filename||title)+'-'+id.slice(0,8)+path.extname(u.pathname).toLowerCase()),status:'queued',bytes:0,total:0}});state().jobs.push(...jobs);update();pump();return snapshot()});
@@ -100,7 +103,7 @@ app.whenReady().then(async()=>{
  register('progress',(id,seconds)=>{const m=locate(id);if(Number.isFinite(seconds)&&seconds>=0&&seconds<864000){m.seconds=seconds;store.save()}return true});
  register('merge',async(ids,mode)=>{if(!Array.isArray(ids)||ids.length<2||!['fast','convert'].includes(mode))C.fail('INVALID_SELECTION');const selected=ids.map(locate);if(selected.some(m=>!fs.existsSync(m.file)))C.fail('NOT_FOUND');const r=await dialog.showSaveDialog(win,{defaultPath:path.join(state().directory,'Merged.mp4'),filters:[{name:'MP4',extensions:['mp4']}]});if(r.canceled)return snapshot();access.requireAccess();const c=new AbortController();processing.add(c);try{await C.mergeMedia(selected.map(m=>m.file),r.filePath,mode,ffmpeg(),c.signal);addFile(r.filePath,true);state().history.unshift({title:path.basename(r.filePath),kind:'merge',at:new Date().toISOString(),count:ids.length});state().history=state().history.slice(0,1000);update();return snapshot()}finally{processing.delete(c)}});
  register('transcode',async id=>{const m=locate(id);const r=await dialog.showSaveDialog(win,{defaultPath:path.join(state().directory,C.safeName(m.title)+'-compatible.mp4'),filters:[{name:'MP4',extensions:['mp4']}]});if(r.canceled)return snapshot();access.requireAccess();const c=new AbortController();processing.add(c);try{await C.transcodeMedia(m.file,r.filePath,ffmpeg(),c.signal);addFile(r.filePath,true,m.title+' (MP4)',m);state().history.unshift({title:path.basename(r.filePath),kind:'transcode',at:new Date().toISOString(),count:1});state().history=state().history.slice(0,1000);update();return snapshot()}finally{processing.delete(c)}});
- register('marketplace',async(action)=>{if(action==='shop'&&config.marketplaceEnabled!==true)C.fail('PRODUCT_NOT_CONFIGURED');const routes={shop:action==='shop'?'/account/orders/new/'+C.parseProductId(config.productId):'',licenses:'/account/licenses',orders:'/account/orders',author:'https://tonsamith.com',source:'https://github.com/dombong2026/honggua-movie-manager/tree/commercial-v0.0.1'};if(!Object.hasOwn(routes,action))C.fail('INVALID_ACTION');await shell.openExternal(routes[action].startsWith('/')?C.BAMBODIA+routes[action]:routes[action]);return true});
+ register('marketplace',async(action)=>{if(action==='shop'&&config.marketplaceEnabled!==true)C.fail('PRODUCT_NOT_CONFIGURED');const routes={shop:action==='shop'?'/account/orders/new/'+C.parseProductId(config.productId):'',licenses:'/account/licenses',orders:'/account/orders',author:'https://tonsamith.com',source:'https://github.com/dombong2026/honggua-movie-manager/tree/commercial-v0.0.1'};if(!Object.hasOwn(routes,action))C.fail('INVALID_ACTION');await shell.openExternal(routes[action].startsWith('/')?config.origin+routes[action]:routes[action]);return true});
  register('license',async(action,key)=>{try{await access.license(action,key);return snapshot()}finally{enforceRevocation();update(false)}});
  timer=setInterval(tick,1000);tick();
 

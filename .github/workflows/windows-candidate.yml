@@ -33,13 +33,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bambodia168-sys/bambodialaravel
-          ref: da3226856b9efae502477f221baab351043935de
+          ref: cd8a76b113e33a530cc413ddf9e0628abde7e8c5
           path: isolated-bambodia
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, dom, pdo_sqlite, fileinfo, xml, curl, zip, gd
+          extensions: mbstring, dom, pdo_sqlite, fileinfo, xml, curl, zip, gd, sodium
           coverage: none
       - uses: actions/setup-node@v4
         with:
@@ -48,7 +48,7 @@ jobs:
         working-directory: isolated-bambodia
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "da3226856b9efae502477f221baab351043935de"
+          test "$(git rev-parse HEAD)" = "cd8a76b113e33a530cc413ddf9e0628abde7e8c5"
           cp .env.example .env
           composer install --prefer-dist --no-interaction --no-progress
           php artisan key:generate
@@ -65,10 +65,16 @@ jobs:
           php artisan test --filter HongguaPurchaseSandboxTest
           test -s "$HGM_SANDBOX_REPORT"
           node "$GITHUB_WORKSPACE/test/bambodia-sandbox/verify-report.cjs" "$HGM_SANDBOX_REPORT"
+          export HGM_TRIAL_REPORT="$RUNNER_TEMP/honggua-trial-report.json"
+          php artisan test --filter HongguaServerTrialTest
+          test -s "$HGM_TRIAL_REPORT"
+          node "$GITHUB_WORKSPACE/test/bambodia-sandbox/verify-trial-report.cjs" "$HGM_TRIAL_REPORT"
       - uses: actions/upload-artifact@v4
         with:
           name: Honggua-Bambodia-isolated-sandbox-evidence
-          path: ${{ runner.temp }}/honggua-sandbox-report.json
+          path: |
+            ${{ runner.temp }}/honggua-sandbox-report.json
+            ${{ runner.temp }}/honggua-trial-report.json
           if-no-files-found: error
           retention-days: 14
   windows:
@@ -86,7 +92,9 @@ jobs:
           name: Honggua-Bambodia-isolated-sandbox-evidence
           path: qa-sandbox-evidence
       - name: Verify isolated server evidence
-        run: node test/bambodia-sandbox/verify-report.cjs qa-sandbox-evidence/honggua-sandbox-report.json
+        run: |
+          node test/bambodia-sandbox/verify-report.cjs qa-sandbox-evidence/honggua-sandbox-report.json
+          node test/bambodia-sandbox/verify-trial-report.cjs qa-sandbox-evidence/honggua-trial-report.json
       - name: Install dependencies
         run: npm ci
       - name: Dependency security audit
@@ -117,8 +125,30 @@ jobs:
         env:
           HGM_SANDBOX_REPORT: ${{ github.workspace }}/qa-sandbox-evidence/honggua-sandbox-report.json
         run: npm run test:desktop
+      - name: Package and exercise server-required trial mode (CI-only)
+        shell: pwsh
+        env:
+          HGM_SANDBOX_REPORT: ${{ github.workspace }}/qa-sandbox-evidence/honggua-sandbox-report.json
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          $config = Join-Path $PWD 'src/commercial-config.json'
+          $backup = Get-Content $config -Raw
+          $key = Join-Path $env:RUNNER_TEMP 'honggua-ephemeral-fixture.pem'
+          try {
+            node test/prepare-server-mode.cjs "$key"
+            if ($LASTEXITCODE -ne 0) { throw 'Test key setup failed' }
+            npx electron-builder --win --x64 --dir --config.directories.output=server-trial-qa-dist --publish never
+            if ($LASTEXITCODE -ne 0) { throw 'Server-trial QA packaging failed' }
+            $exe = Join-Path $PWD 'server-trial-qa-dist/win-unpacked/Honggua Movie Manager.exe'
+            node test/packaged-server-trial.cjs "$exe" "$key"
+            if ($LASTEXITCODE -ne 0) { throw 'Server-required packaged trial QA failed' }
+          } finally {
+            [IO.File]::WriteAllText($config,$backup)
+            Remove-Item $key -Force -ErrorAction SilentlyContinue
+            Remove-Item (Join-Path $PWD 'server-trial-qa-dist') -Recurse -Force -ErrorAction SilentlyContinue
+          }
       - name: Ensure pinned integration QA configuration
-        run: node -e "const c=require('./src/commercial-config.json'); if(c.productId !== '210372609' || c.marketplaceEnabled !== true || c.releaseChannel !== 'integration-qa') throw Error('This workflow builds only the pinned integration QA candidate')"
+        run: node -e "const c=require('./src/commercial-config.json'); if(c.productId !== '210372609' || c.marketplaceEnabled !== true || c.releaseChannel !== 'integration-qa' || c.trialMode !== 'local-qa' || c.trialPublicKey !== null) throw Error('This workflow builds only the pinned integration QA candidate')"
       - name: Build unsigned NSIS candidate (no publication)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -149,5 +179,6 @@ jobs:
             dist/Honggua-Movie-Manager-Setup-0.0.1.exe
             dist/SHA256.txt
             qa-sandbox-evidence/honggua-sandbox-report.json
+            qa-sandbox-evidence/honggua-trial-report.json
           if-no-files-found: error
           retention-days: 14

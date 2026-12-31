@@ -1,52 +1,172 @@
-Honggua Movie Manager — Candidate End-User License Agreement
-Version 0.0.1 | Draft dated 2026-12-31
+Honggua Movie Manager — End-User License Agreement
+Version 0.0.1 | Terms confirmed by the product owner, 2026-12-31
 Copyright 2026 Ton Samith (https://tonsamith.com). All rights reserved.
+Prepared for owner and qualified legal review before public sale.
 
 ENGLISH
-1. Scope. This agreement applies only to this independently authored commercial
-edition. Previously released GPL editions remain under their original licenses.
-Separate third-party component licenses remain in effect; see the notices.
-2. Evaluation. On accepting these terms, you receive a limited, non-exclusive
-seven-day evaluation permission for this commercial edition. The evaluation
-begins on acceptance and ends 168 hours later. After evaluation, continued
-operation of the commercial edition requires an eligible Bambodia license.
-3. Paid use. A valid commercial license authorizes installation and operation
-within the purchased plan's term and device limit. The applicable price, period,
-device allowance, renewal, and refund terms must be disclosed at checkout.
-License verification uses the Bambodia device service. Online validation is
-required periodically; a network outage may prevent use after verification
-expires. The app does not collect payment card data.
-4. Use restrictions. Except as otherwise permitted by applicable law or
-applicable third-party licenses, do not redistribute the commercial edition,
-sell unauthorized copies, bypass the commercial access mechanism, or use it
-to download, copy or distribute media without the necessary permissions.
-5. User files. You retain your own media and data. Expiration does not delete
-them. You may access your existing files outside the application.
-6. Privacy. Device activation sends the product identifier, license key and a
-random installation identifier to Bambodia over HTTPS. The credentials and
-evaluation record are stored using OS-protected storage. The license is not
-a grant of rights in any movie, service, trademark, or third-party content.
-7. Warranty. This candidate is provided for testing as-is, to the extent
-permitted by applicable law. Mandatory consumer rights are not waived.
-This draft is not approved for commercial sale until qualified legal review
-and the product-specific checkout terms are complete.
+
+1. Scope and parties
+These proprietary terms apply only to the independently authored Honggua Movie
+Manager Windows edition provided by Ton Samith, not to earlier GPL releases or
+separately licensed third-party components. Those prior licenses remain effective.
+The terms do not grant rights to any third-party movie, platform or trademark.
+
+2. Free evaluation
+You may install and use the software for a single seven-day (168-hour),
+non-exclusive evaluation per Windows installation, beginning at successful
+trial registration after acceptance of these terms. In the server-enforced
+edition, Bambodia records the initial trial date and issues a verified offline
+lease of up to 24 hours; an online connection is needed to begin or renew the
+lease. Removing or reinstalling the software does not extend that initial
+evaluation. The explicitly labeled private QA build uses a local evaluation for
+testing only and is not offered as a public sale release. The trial is free and
+does not automatically charge you or create a subscription.
+
+3. Regular License and payment
+After the trial, continued use requires a valid Bambodia Regular License for
+product 210372609. The listed price is USD 25.00 (the checkout discloses the
+final price, currency, applicable taxes or fees, and payment method before
+purchase). A verified one-time purchase grants non-exclusive, non-transferable,
+lifetime use of the purchased software version on one Windows installation at
+a time, subject to these terms, the approved Bambodia license and applicable law.
+The license may be deactivated on one device and activated on another if
+eligible. There is no recurring charge for use of the purchased version.
+Future versions and updates are not guaranteed; any update entitlement is
+specified in the approved listing/license. Online device-license verification is
+required periodically; the verified paid lease lasts no longer than six hours
+without new successful verification. Explicit revocation or refund may terminate
+the license entitlement according to the governing terms and applicable rights.
+
+4. Support, cancellations and refunds
+Standard support is included for six months from issuance, covering installation
+guidance and reproducible product defects within the documented requirements.
+Additional support, custom work and future updates are not guaranteed. Purchase,
+cancellation, refund, delivery and dispute procedures follow published Bambodia
+policies and applicable mandatory consumer rights. Visit bambodia.com/support-center
+or tonsamith.com for assistance. The seller's verified legal identity and business
+contact details, the applicable license, and complete purchase terms must be
+disclosed on the approved listing before sale.
+
+5. Authorized use and intellectual property
+You retain ownership of your own files. The software is licensed, not sold.
+Except where applicable law or third-party licenses permit, do not redistribute,
+resell, or share unauthorized copies, misuse license keys, deliberately defeat
+access controls, or download/copy/distribute media without necessary rights.
+Use only content you own or are authorized to manage. No software license grants
+permission to access protected third-party media or bypass third-party restrictions.
+
+6. Trial and license privacy
+To enforce a single trial, Windows derives a domain-separated SHA-256 identifier
+from its MachineGuid; the raw OS identifier is not sent. The service receives
+the product identifier and pseudonymous device identifier over HTTPS, stores a
+server-keyed digest with the first trial timestamp, and returns a signed grant.
+The trial record is retained while reasonably necessary to enforce the trial and
+address support, fraud, or legal obligations, subject to the approved privacy
+policy and applicable rights. Paid activation sends the product ID, license key
+and a separate random installation identifier only to the configured Bambodia
+HTTPS service. The app uses OS-protected local storage for trial and license
+records; it does not collect payment card data. The marketplace processes payment
+and account information under its published privacy policy. Request privacy
+assistance or correction through Bambodia Support Center. A fresh OS installation
+or changed system identifier may affect device verification; the trial system is
+not hardware attestation.
+
+7. Requirements, expiration and user data
+Supported platform: Windows x64; FFmpeg/FFprobe installation is required for
+merging or conversion. Online connectivity is required for registration and
+periodic verification. If access expires, the media functions are locked, but
+existing media and downloads are not deleted. You may access them outside the app.
+Maintain your own backups. Uninstalling may leave protected application settings.
+
+8. Warranty, liability and changes
+The software is provided subject to the express terms of the license and
+applicable law. To the extent permitted by law, no additional implied warranty
+or guarantee of uninterrupted operation is provided; the author is not
+responsible for unlawful media use or loss caused by failure to keep backups.
+Nothing excludes mandatory consumer remedies, statutory guarantees, or liabilities
+that cannot lawfully be excluded. Material changes to the terms will be disclosed;
+they do not retroactively remove mandatory rights or existing paid grants.
+For questions, use Bambodia Support Center or tonsamith.com.
 
 ខ្មែរ
-១. វិសាលភាព។ កិច្ចព្រមព្រៀងនេះអនុវត្តតែចំពោះកំណែពាណិជ្ជកម្មដែលបង្កើតដោយឯករាជ្យនេះ។
-កំណែ GPL ដែលបានចេញផ្សាយពីមុននៅតែស្ថិតក្រោមអាជ្ញាបណ្ណដើម។ អាជ្ញាបណ្ណភាគីទីបីនៅតែមានសុពលភាព។
-២. ការសាកល្បង។ បន្ទាប់ពីទទួលយកលក្ខខណ្ឌ អ្នកមានសិទ្ធិសាកល្បងកំណែពាណិជ្ជកម្មរយៈពេល ៧ ថ្ងៃ
-(១៦៨ ម៉ោង) ដោយមិនផ្តាច់មុខ។ ក្រោយពេលផុតកំណត់ ត្រូវមានអាជ្ញាបណ្ណ Bambodia ដែលមានសុពលភាព។
-៣. ការប្រើប្រាស់ដោយបង់ប្រាក់។ អាជ្ញាបណ្ណអនុញ្ញាតការដំឡើង និងប្រើប្រាស់តាមរយៈពេលនិងចំនួនឧបករណ៍ដែលបានទិញ។
-តម្លៃ រយៈពេល ចំនួនឧបករណ៍ ការបន្ត និងលក្ខខណ្ឌសងប្រាក់ត្រូវបង្ហាញនៅពេលទូទាត់។
-ត្រូវផ្ទៀងផ្ទាត់អាជ្ញាបណ្ណតាម Bambodia ជាប្រចាំ។ ការដាច់បណ្តាញអាចរារាំងការប្រើប្រាស់បន្ទាប់ពីការផ្ទៀងផ្ទាត់ផុតកំណត់។
-កម្មវិធីមិនប្រមូលទិន្នន័យកាតទូទាត់ទេ។
-៤. ដែនកំណត់។ លើកលែងតែច្បាប់ ឬអាជ្ញាបណ្ណភាគីទីបីអនុញ្ញាត មិនត្រូវចែកចាយកំណែពាណិជ្ជកម្មឡើងវិញ
-លក់ច្បាប់ចម្លងដោយគ្មានការអនុញ្ញាត រំលងប្រព័ន្ធកំណត់សិទ្ធិ ឬទាញយក ចម្លង និងចែកចាយមេឌៀដោយគ្មានសិទ្ធិ។
-៥. ឯកសារអ្នកប្រើ។ អ្នករក្សាសិទ្ធិលើមេឌៀនិងទិន្នន័យផ្ទាល់ខ្លួន។ ការផុតកំណត់មិនលុបឯកសារទាំងនោះទេ។
-អ្នកអាចចូលប្រើឯកសារដែលមានស្រាប់នៅក្រៅកម្មវិធី។
-៦. ឯកជនភាព។ ការធ្វើឱ្យសកម្មបញ្ជូនលេខផលិតផល សោអាជ្ញាបណ្ណ និងលេខសម្គាល់ការដំឡើងចៃដន្យ
-ទៅ Bambodia តាម HTTPS។ ព័ត៌មានអាជ្ញាបណ្ណនិងកំណត់ត្រាសាកល្បងរក្សាទុកដោយប្រព័ន្ធប្រតិបត្តិការ។
-អាជ្ញាបណ្ណនេះមិនផ្តល់សិទ្ធិលើភាពយន្ត សេវា ពាណិជ្ជសញ្ញា ឬមាតិកាភាគីទីបីឡើយ។
-៧. ការធានា។ កំណែសាកល្បងនេះផ្តល់ជូនតាមសភាពជាក់ស្តែងសម្រាប់ការធ្វើតេស្ត ស្របតាមច្បាប់។
-សិទ្ធិអ្នកប្រើប្រាស់ដែលកំណត់ដោយច្បាប់មិនត្រូវបានលះបង់ទេ។
-សេចក្តីព្រាងនេះមិនទាន់អនុម័តសម្រាប់លក់ទេ រហូតដល់មានការពិនិត្យផ្លូវច្បាប់ និងលក្ខខណ្ឌទូទាត់ពេញលេញ។
+
+១. វិសាលភាព និងភាគី
+លក្ខខណ្ឌកម្មសិទ្ធិនេះអនុវត្តតែចំពោះ Honggua Movie Manager សម្រាប់ Windows
+ដែលបង្កើតដោយឯករាជ្យ និងផ្តល់ដោយ Ton Samith ប៉ុណ្ណោះ។ កំណែ GPL ដែលបានចេញផ្សាយពីមុន
+និងសមាសភាគភាគីទីបីនៅតែស្ថិតក្រោមអាជ្ញាបណ្ណដើមរបស់ខ្លួន។ លក្ខខណ្ឌនេះមិនផ្តល់សិទ្ធិ
+លើភាពយន្ត វេទិកា ឬពាណិជ្ជសញ្ញារបស់ភាគីទីបីឡើយ។
+
+២. ការសាកល្បងឥតគិតថ្លៃ
+អ្នកអាចដំឡើង និងប្រើកម្មវិធីសម្រាប់សាកល្បងដោយមិនផ្តាច់មុខម្តងក្នុងការដំឡើង Windows
+មួយ រយៈពេល ៧ ថ្ងៃ (១៦៨ ម៉ោង) ចាប់ពីពេលចុះឈ្មោះសាកល្បងដោយជោគជ័យ បន្ទាប់ពីទទួលយកលក្ខខណ្ឌ។
+សម្រាប់កំណែដែលម៉ាស៊ីនមេគ្រប់គ្រង Bambodia កត់ត្រាពេលចាប់ផ្តើមដំបូង
+និងផ្តល់សិទ្ធិប្រើក្រៅបណ្តាញដែលបានផ្ទៀងផ្ទាត់រយៈពេលមិនលើស ២៤ ម៉ោង។
+ត្រូវភ្ជាប់អ៊ីនធឺណិតដើម្បីចាប់ផ្តើម ឬបន្តផ្ទៀងផ្ទាត់។ ការលុប ឬដំឡើងកម្មវិធីឡើងវិញ
+មិនពន្យារពេលសាកល្បងដើមទេ។ កំណែ QA ឯកជនដែលមានស្លាកច្បាស់លាស់ ប្រើការសាកល្បងក្នុងម៉ាស៊ីន
+សម្រាប់ធ្វើតេស្តតែប៉ុណ្ណោះ និងមិនមែនជាកំណែសម្រាប់លក់ជាសាធារណៈទេ។
+ការសាកល្បងមិនគិតថ្លៃ និងមិនកាត់ប្រាក់ដោយស្វ័យប្រវត្តិ ឬបង្កើតការជាវឡើយ។
+
+៣. អាជ្ញាបណ្ណធម្មតា និងការទូទាត់
+ក្រោយពេលផុតកំណត់ ត្រូវមានអាជ្ញាបណ្ណធម្មតា (Regular License) របស់ Bambodia
+សម្រាប់ផលិតផលលេខ 210372609 ដែលមានសុពលភាព។ តម្លៃកំណត់គឺ ២៥ ដុល្លារអាមេរិក។
+នៅពេលទូទាត់ នឹងបង្ហាញតម្លៃចុងក្រោយ រូបិយប័ណ្ណ ពន្ធ ឬថ្លៃសេវាដែលអនុវត្ត និងវិធីទូទាត់។
+ការទិញម្តងដែលបានផ្ទៀងផ្ទាត់ផ្តល់សិទ្ធិមិនផ្តាច់មុខ មិនអាចផ្ទេរទៅបុគ្គលផ្សេង
+និងប្រើកំណែកម្មវិធីដែលបានទិញដោយមិនកំណត់រយៈពេល លើការដំឡើង Windows មួយក្នុងពេលតែមួយ
+ស្របតាមលក្ខខណ្ឌនេះ អាជ្ញាបណ្ណ Bambodia ដែលបានអនុម័ត និងច្បាប់ជាធរមាន។
+អាចបិទសកម្មភាពលើឧបករណ៍មួយ រួចធ្វើឱ្យសកម្មលើឧបករណ៍ផ្សេង ប្រសិនបើមានសិទ្ធិ។
+គ្មានការគិតថ្លៃជាប្រចាំសម្រាប់ការប្រើកំណែដែលបានទិញទេ។ មិនធានាកំណែថ្មី
+ឬការធ្វើបច្ចុប្បន្នភាពឡើយ។ សិទ្ធិទទួលការធ្វើបច្ចុប្បន្នភាពបញ្ជាក់ក្នុងបញ្ជីផលិតផល
+ឬអាជ្ញាបណ្ណដែលបានអនុម័ត។ ត្រូវផ្ទៀងផ្ទាត់អាជ្ញាបណ្ណតាមអ៊ីនធឺណិតជាប្រចាំ។
+សិទ្ធិបង់ប្រាក់ដែលបានផ្ទៀងផ្ទាត់មានរយៈពេលមិនលើស ៦ ម៉ោង ដោយគ្មានការផ្ទៀងផ្ទាត់ថ្មីជោគជ័យ។
+ការដកហូតអាជ្ញាបណ្ណ ឬការសងប្រាក់អាចបញ្ចប់សិទ្ធិតាមលក្ខខណ្ឌ និងច្បាប់ដែលអនុវត្ត។
+
+៤. ការគាំទ្រ ការលុបចោល និងការសងប្រាក់
+ការគាំទ្រស្តង់ដាររួមបញ្ចូលរយៈពេល ៦ ខែ ចាប់ពីថ្ងៃចេញអាជ្ញាបណ្ណ
+សម្រាប់ណែនាំការដំឡើង និងបញ្ហាកម្មវិធីដែលអាចបង្ហាញកើតឡើងវិញក្នុងលក្ខខណ្ឌប្រើប្រាស់កំណត់។
+មិនធានាការគាំទ្របន្ថែម ការងារតាមតម្រូវការ ឬបច្ចុប្បន្នភាពអនាគតឡើយ។
+ការទិញ ការលុបចោល ការសងប្រាក់ ការផ្តល់ផលិតផល និងដោះស្រាយវិវាទ
+អនុវត្តតាមគោលការណ៍ Bambodia ដែលបានផ្សព្វផ្សាយ និងសិទ្ធិអ្នកប្រើប្រាស់តាមច្បាប់។
+សូមចូល bambodia.com/support-center ឬ tonsamith.com ដើម្បីស្នើជំនួយ។
+អត្តសញ្ញាណស្របច្បាប់ និងព័ត៌មានទំនាក់ទំនងអាជីវកម្មរបស់អ្នកលក់ អាជ្ញាបណ្ណដែលអនុវត្ត
+និងលក្ខខណ្ឌទិញពេញលេញ ត្រូវបង្ហាញក្នុងបញ្ជីផលិតផលដែលបានអនុម័តមុនលក់។
+
+៥. ការប្រើប្រាស់ដែលមានសិទ្ធិ និងកម្មសិទ្ធិបញ្ញា
+អ្នករក្សាកម្មសិទ្ធិលើឯកសារផ្ទាល់ខ្លួន។ កម្មវិធីត្រូវបានផ្តល់អាជ្ញាបណ្ណ មិនមែនលក់កម្មសិទ្ធិឡើយ។
+លើកលែងតែច្បាប់ ឬអាជ្ញាបណ្ណភាគីទីបីអនុញ្ញាត មិនត្រូវចែកចាយឡើងវិញ
+លក់បន្ត ឬចែករំលែកច្បាប់ចម្លងគ្មានការអនុញ្ញាត ប្រើសោអាជ្ញាបណ្ណខុសគោលបំណង
+រំលងប្រព័ន្ធកំណត់សិទ្ធិដោយចេតនា ឬទាញយក ចម្លង និងចែកចាយមេឌៀដោយគ្មានសិទ្ធិចាំបាច់។
+ប្រើតែមាតិកាដែលអ្នកជាម្ចាស់ ឬមានការអនុញ្ញាតឱ្យគ្រប់គ្រង។
+អាជ្ញាបណ្ណកម្មវិធីមិនផ្តល់សិទ្ធិចូលមេឌៀភាគីទីបីដែលមានការការពារ
+ឬរំលងការកំណត់របស់ភាគីទីបីឡើយ។
+
+៦. ឯកជនភាពនៃការសាកល្បង និងអាជ្ញាបណ្ណ
+ដើម្បីគ្រប់គ្រងការសាកល្បងម្តង Windows បង្កើតលេខសម្គាល់ SHA-256 ដាច់ដោយឡែក
+ពី MachineGuid។ លេខសម្គាល់ប្រព័ន្ធដើមមិនត្រូវបានបញ្ជូនទេ។
+សេវាទទួលលេខផលិតផល និងលេខសម្គាល់ឧបករណ៍ក្លែងនាមតាម HTTPS
+រក្សាទុកតម្លៃសង្ខេបដែលការពារដោយសោម៉ាស៊ីនមេ និងពេលចាប់ផ្តើមសាកល្បងដំបូង
+ហើយផ្តល់សិទ្ធិដែលមានហត្ថលេខាឌីជីថល។ កំណត់ត្រារក្សាទុកដរាបណាចាំបាច់សមហេតុផល
+សម្រាប់គ្រប់គ្រងការសាកល្បង ការគាំទ្រ ការក្លែងបន្លំ ឬកាតព្វកិច្ចច្បាប់
+ស្របតាមគោលការណ៍ឯកជនភាពដែលបានអនុម័ត និងសិទ្ធិតាមច្បាប់។
+ការធ្វើឱ្យអាជ្ញាបណ្ណបង់ប្រាក់សកម្មបញ្ជូនលេខផលិតផល សោអាជ្ញាបណ្ណ និងលេខសម្គាល់
+ការដំឡើងចៃដន្យដាច់ដោយឡែក តែទៅសេវា HTTPS របស់ Bambodia ដែលបានកំណត់។
+កម្មវិធីប្រើការផ្ទុកដែលការពារដោយប្រព័ន្ធប្រតិបត្តិការ និងមិនប្រមូលទិន្នន័យកាតទូទាត់ទេ។
+ទីផ្សារគ្រប់គ្រងព័ត៌មានទូទាត់ និងគណនីតាមគោលការណ៍ឯកជនភាពរបស់ខ្លួន។
+សូមស្នើសុំជំនួយ ឬកែតម្រូវទិន្នន័យតាមមជ្ឈមណ្ឌលគាំទ្រ Bambodia។
+ការដំឡើងប្រព័ន្ធប្រតិបត្តិការថ្មី ឬប្តូរលេខសម្គាល់អាចប៉ះពាល់ដល់ការផ្ទៀងផ្ទាត់។
+ប្រព័ន្ធសាកល្បងនេះមិនមែនជាការផ្ទៀងផ្ទាត់ផ្នែករឹងដាច់ខាតឡើយ។
+
+៧. តម្រូវការ ការផុតកំណត់ និងទិន្នន័យ
+គាំទ្រ Windows x64 ហើយត្រូវដំឡើង FFmpeg/FFprobe ដើម្បីបញ្ចូល ឬបម្លែងវីដេអូ។
+ត្រូវភ្ជាប់អ៊ីនធឺណិតសម្រាប់ចុះឈ្មោះ និងផ្ទៀងផ្ទាត់ជាប្រចាំ។
+បើសិទ្ធិផុតកំណត់ មុខងារមេឌៀត្រូវចាក់សោ ប៉ុន្តែមេឌៀ និងឯកសារទាញយក
+ដែលមានស្រាប់មិនត្រូវបានលុបទេ។ អាចចូលប្រើក្រៅកម្មវិធីបាន។
+សូមរក្សាច្បាប់ចម្លងបម្រុងផ្ទាល់ខ្លួន។ ការលុបកម្មវិធីអាចទុកការកំណត់ដែលមានការការពារ។
+
+៨. ការធានា ការទទួលខុសត្រូវ និងការកែប្រែ
+កម្មវិធីផ្តល់តាមលក្ខខណ្ឌអាជ្ញាបណ្ណជាក់លាក់ និងច្បាប់ដែលអនុវត្ត។
+ក្នុងវិសាលភាពដែលច្បាប់អនុញ្ញាត មិនមានការធានាបន្ថែមដោយប្រយោល ឬការធានាថាដំណើរការមិនដាច់ឡើយ។
+អ្នកបង្កើតមិនទទួលខុសត្រូវចំពោះការប្រើមេឌៀខុសច្បាប់ ឬការបាត់បង់ដោយមិនបានរក្សាច្បាប់បម្រុង។
+គ្មានលក្ខខណ្ឌណាលុបបំបាត់ដំណោះស្រាយអ្នកប្រើប្រាស់ ការធានា ឬការទទួលខុសត្រូវ
+ដែលច្បាប់មិនអនុញ្ញាតឱ្យដកចេញឡើយ។ ការកែប្រែសំខាន់ៗនឹងត្រូវបង្ហាញ
+ហើយមិនលុបបំបាត់សិទ្ធិច្បាប់ ឬសិទ្ធិបង់ប្រាក់ដែលមានស្រាប់ដោយប្រតិសកម្មទេ។
+សូមទាក់ទងមជ្ឈមណ្ឌលគាំទ្រ Bambodia ឬ tonsamith.com។

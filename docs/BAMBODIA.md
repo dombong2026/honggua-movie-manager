@@ -45,8 +45,8 @@ Before selling: confirm published listing and approved Windows ZIP release,
 correct active license definition, clean malware scan and rights review;
 use an authorized test buyer/payment sandbox to complete checkout and validate
 the issued key on the actual installed app; verify revocation and deactivation,
-finalize EULA, sign and verify the installer, and deploy/verify the private
-server-authoritative trial if required. The current local trial persists across
+obtain legal approval for the owner-confirmed bilingual EULA, and deploy/verify the private
+server-authoritative trial if required. The delivered local QA trial persists across
 ordinary reinstalls preserving the profile but is not server-enforced against
 profile deletion or OS reinstallation. No secrets, actual buyer keys or signing
 material belong in the public repository, artifacts, chat, or CI logs.
@@ -54,7 +54,7 @@ material belong in the public repository, artifacts, chat, or CI logs.
 ## Repeatable, isolated payment sandbox
 
 The Windows candidate workflow checks out Bambodia Laravel at immutable
-commit `da3226856b9efae502477f221baab351043935de`. It creates a temporary
+commit `cd8a76b113e33a530cc413ddf9e0628abde7e8c5`. It creates a temporary
 SQLite in-memory database and isolated file storage with synthetic actors,
 product ID 210372609, USD 25.00 Regular License, version 0.0.1 and Windows x64.
 No production environment, payment credentials, real licenses, or customer
@@ -85,9 +85,49 @@ an arbitrary endpoint supplied in settings or paste secret keys into chat.
 - Preserve the existing price; confirm USD 25.00 with listing owner before sale.
 - Required static preview plus product description, support/contact information,
   trial disclosure, and approved bilingual EULA.
-- Prepare a ZIP containing the final signed Setup.exe, SHA-256 manifest,
-  license and third-party notices; verify signature and clean malware scan.
+- Prepare a ZIP containing the final approved Setup.exe, SHA-256 manifest,
+  license and third-party notices; obtain a clean malware scan. Windows Authenticode signing is deferred by the owner; disclose unsigned distribution.
 - Record rights provenance and evidence based on actual review; upload the final
   immutable release, obtain administrative approval, verify sandbox and then
-  publish only after all launch gates pass. An unsigned integration candidate
-  is not the approved original product.
+  publish only after all launch gates pass. The integration candidate
+  is not the approved original product, independent of signing status.
+
+
+## Server-authoritative trial mode and hosted staging handoff
+
+The additive Bambodia branch `honggua-trial-api-v0.0.1` supplies an opt-in API
+and migration, plus a real Laravel feature test. It does not change existing
+payment processing, checkout or license behavior. The Windows client uses
+a hashed MachineGuid, signed Ed25519 tokens, twenty-four-hour offline leases,
+server-recorded seven-day start and end, and existing encrypted paid access.
+A server-mode build has no local fallback. An unavailable service locks trial
+features and offers a bilingual retry or paid activation. Existing media is not
+deleted; a clean app profile receives the original server expiry.
+
+See the full [Bambodia staging deployment instructions](https://github.com/bambodia168-sys/bambodialaravel/blob/honggua-trial-api-v0.0.1/docs/honggua-trial-staging.md).
+No hosted staging instance is configured yet. In a disposable source checkout,
+after setting up the separate HTTPS host and deploying the server branch:
+
+1. Export the staging Ed25519 **public** key as SPKI PEM. Keep all secret keys
+   and the device pepper only in the protected staging environment.
+2. Run `node scripts/configure-staging.cjs https://YOUR-AUTHORIZED-STAGING-HOST public-key.pem`.
+   The resulting stage build has a distinct Windows installer app ID/profile and
+   artifact name; checkout, trial, validation and deactivation use that pinned HTTPS
+   staging origin. Never use a production key or modify the production gateway mode.
+3. Run `npm run check` and build with `npm run build:win -- --publish never`.
+   Use an authorized dedicated test buyer on staging and the provider's test
+   checkout; verify actual receipt, order, entitlement, device activation,
+   refresh, deactivation, refund/revocation and a fresh profile after seven days.
+4. After staging approval, create a new production configuration with the actual
+   Bambodia production public key and the `production` channel pinned to
+   `https://bambodia.com`, never a staging key. Publish only after marketplace
+   rights/scan approvals and owner/legal review. Signing is deferred, not
+   represented as performed. The existing downloadable local QA installer is
+   deliberately not the production build.
+
+CI checks actual Laravel trial signatures against Node verification and packages
+a separate server-mode executable with an ephemeral test public key. It uses
+synthetic signed HTTPS responses and the actual Windows registry-derived
+fingerprint; the CI-only package and private test key are deleted. The published
+Actions artifact is a private-use local QA installer, with redacted sandbox
+reports only. Neither a test signing secret nor fixture code is installed.

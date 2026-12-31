@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('honggua',{
   state:()=>ipcRenderer.invoke('state'),
   agreement:()=>ipcRenderer.invoke('agreement'),
   acceptAgreement:()=>ipcRenderer.invoke('accept-agreement'),
+  refreshTrial:()=>ipcRenderer.invoke('refresh-trial'),
   openDownloads:()=>ipcRenderer.invoke('open-downloads'),
   importMedia:()=>ipcRenderer.invoke('import'),
   queue:(rows,authorized,meta,filename)=>ipcRenderer.invoke('queue',rows,authorized,meta,filename),
