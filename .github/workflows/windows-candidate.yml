@@ -53,6 +53,8 @@ jobs:
           composer install --prefer-dist --no-interaction --no-progress
           php artisan key:generate
           mkdir -p database
+          npm install --ignore-scripts
+          npm run build
           cp "$GITHUB_WORKSPACE/test/bambodia-sandbox/HongguaPurchaseSandboxTest.php" tests/Feature/
       - name: Execute actual marketplace purchase, fulfillment and device APIs
         working-directory: isolated-bambodia
