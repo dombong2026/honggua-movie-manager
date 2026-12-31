@@ -117,7 +117,7 @@ final class HongguaPurchaseSandboxTest extends TestCase
             'rights_review_status' => 'verified', 'rights_reviewed_at' => now(), 'rights_reviewed_by' => $admin->id,
             'rights_review_note' => 'Fixture only; not production approval.',
             'malware_scan_status' => 'clean', 'malware_scanned_sha256' => $sha,
-            'malware_scan_engine' => 'Isolated fixture (not a production malware scan)', 'malware_scanned_at' => now(),
+            'malware_scan_engine' => 'ClamAV isolated fixture (not a production malware scan)', 'malware_scanned_at' => now(),
         ]);
         return [$product, $release];
     }
@@ -139,6 +139,9 @@ final class HongguaPurchaseSandboxTest extends TestCase
         $checkout = route('account.orders.create', self::PRODUCT);
         $this->actingAs($buyer)->get($checkout)->assertNotFound();
         $product->update(['status' => 'published']); // disposable fixture, never a production listing change
+        $release->update(['malware_scan_engine' => 'unrecognized fixture']);
+        $this->get($checkout)->assertConflict(); // real release gate must reject an unrecognized scanner
+        $release->update(['malware_scan_engine' => 'ClamAV isolated fixture (not a production malware scan)']);
         $stripe = CommercePaymentMethod::query()->where('provider', 'stripe')->sole();
         $stripe->update(['available' => true, 'instructions' => 'Synthetic sandbox only']);
         $offer = $this->get($checkout)->assertOk();
