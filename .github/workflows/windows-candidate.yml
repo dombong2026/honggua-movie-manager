@@ -51,7 +51,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run build:win -- --publish never
-      - name: Installer integrity and silent install smoke test
+      - name: Installer integrity, fresh trial activation and restart QA
         shell: pwsh
         run: |
           $installer = Get-ChildItem dist/Honggua-Movie-Manager-Setup-0.0.1.exe
@@ -62,10 +62,8 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "Installer failed: $($process.ExitCode)" }
           $exe = Join-Path $target 'Honggua Movie Manager.exe'
           if (!(Test-Path $exe)) { throw 'Installed executable missing' }
-          $app = Start-Process -FilePath $exe -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\HongguaQAData" -PassThru
-          Start-Sleep -Seconds 8
-          if ($app.HasExited) { throw 'Installed application exited prematurely' }
-          Stop-Process -Name 'Honggua Movie Manager' -Force -ErrorAction SilentlyContinue
+          npm run test:packaged -- "$exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed application trial QA failed' }
           $uninstaller = Get-ChildItem $target -Filter 'Uninstall*.exe' | Select-Object -First 1
           if (!$uninstaller) { throw 'Uninstaller missing' }
           $uninstall = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -PassThru -Wait

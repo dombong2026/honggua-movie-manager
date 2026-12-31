@@ -1,6 +1,6 @@
 'use strict';
 const api=window.honggua;
-let state={language:'en',theme:'dark',concurrency:3,media:[],jobs:[],license:{status:'loading',allowed:false,daysRemaining:0,productConfigured:false},version:'0.0.1'},page='library',selected=new Set(),query='',playing=null,auto=true,lastSaved=0,busy=false,loaded=false,agreementText=null,showAgreement=false,collectionFilter='',categoryFilter='',watchFilter='',sortFilter='newest',editing=null,mergeMode='fast';
+let state={language:'en',theme:'dark',concurrency:3,media:[],jobs:[],license:{status:'loading',allowed:false,daysRemaining:0,productConfigured:false},version:'0.0.1'},page='library',selected=new Set(),query='',playing=null,auto=true,lastSaved=0,busy=false,loaded=false,agreementText=null,agreementLoading=false,agreementError=false,showAgreement=false,collectionFilter='',categoryFilter='',watchFilter='',sortFilter='newest',editing=null,mergeMode='fast';
 const $=id=>document.getElementById(id);
 const T=key=>window.messages[state.language]?.[key]??window.messages.en[key]??window.messages.en.OPERATION_FAILED;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -48,11 +48,27 @@ function renderQueue(){
 }
 function renderSettings(){$('view').innerHTML='<div class="panel"><h2>'+esc(T('settings'))+'</h2><div class="two"><div class="field"><label for="lang">'+esc(T('language'))+'</label><select id="lang"><option value="en" '+(state.language==='en'?'selected':'')+'>English</option><option value="km" '+(state.language==='km'?'selected':'')+'>ខ្មែរ</option></select></div><div class="field"><label for="theme">'+esc(T('theme'))+'</label><select id="theme"><option value="dark" '+(state.theme==='dark'?'selected':'')+'>'+esc(T('dark'))+'</option><option value="light" '+(state.theme==='light'?'selected':'')+'>'+esc(T('light'))+'</option></select></div></div><div class="field"><label>'+esc(T('downloadsFolder'))+'</label><div class="row"><input readonly value="'+esc(state.directory)+'" class="search">'+B('changeFolder','directory')+'</div></div><div class="field"><label for="concurrency">'+esc(T('concurrency'))+'</label><select id="concurrency">'+Array.from({length:10},(_,i)=>i+1).map(n=>'<option '+(state.concurrency===n?'selected':'')+'>'+n+'</option>').join('')+'</select></div><p>'+esc(T('ffmpegNote'))+'</p>'+B('save','saveSettings','primary')+'</div><div class="panel"><h2>'+esc(T('ffmpegSetup'))+'</h2><p>'+esc(T(state.ffmpegInfo?.available?'ffmpegAvailable':'ffmpegMissing'))+' '+esc(state.ffmpegInfo?.version||'')+'</p><p>'+esc(T('ffmpegExplain'))+'</p><div class="row">'+B('ffmpegChoose','ffmpeg-select')+B('ffmpegRefresh','ffmpeg-detect')+B('ffmpegDownload','ffmpeg-help')+'</div></div>'}
 function formatDate(value){return new Date(value).toLocaleString(state.language==='km'?'km-KH':'en-GB',{dateStyle:'medium',timeStyle:'short'})}
-function renderAgreement(){return '<div class="panel agreement-panel"><h2>'+esc(T('agreement'))+'</h2><pre class="agreement-copy" tabindex="0">'+esc(agreementText||T('loading'))+'</pre>'+(state.license.status==='agreement_required'?'<label class="check"><input type="checkbox" id="agree">'+esc(T('agree'))+'</label>'+B('startTrial','accept','primary',!agreementText):B('close','close-agreement'))+'</div>'}
-async function showTerms(){showAgreement=true;if(!agreementText){try{agreementText=await api.agreement()}catch(e){toast(errorText(e),true)}}if(page==='market')renderMarket()}
+function renderAgreement(){
+ const ready=!!agreementText&&!agreementLoading&&!agreementError;
+ return '<div class="panel agreement-panel"><h2>'+esc(T('agreement'))+'</h2><pre class="agreement-copy" tabindex="0" aria-live="polite">'+esc(ready?agreementText:agreementError?T('agreementLoadError'):T('loading'))+'</pre>'+
+ (agreementError?'<div class="row">'+B('retryAgreement','agreement-retry')+'</div>':'')+
+ (state.license.status==='agreement_required'?'<label class="check"><input type="checkbox" id="agree" '+(!ready?'disabled':'')+'>'+esc(T('agree'))+'</label>'+B('startTrial','accept','primary',true):B('close','close-agreement'))+'</div>';
+}
+async function showTerms(){
+ showAgreement=true;
+ if(agreementLoading||agreementText){render();return}
+ agreementLoading=true;agreementError=false;render();
+ let timer;
+ try{
+  const text=await Promise.race([api.agreement(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('AGREEMENT_UNAVAILABLE')),8000)})]);
+  if(typeof text!=='string'||!text.trim())throw new Error('AGREEMENT_UNAVAILABLE');
+  agreementText=text;
+ }catch{agreementText=null;agreementError=true}
+ finally{clearTimeout(timer);agreementLoading=false;if(page==='market')renderMarket()}
+}
 function renderMarket(){const lic=state.license;const allowed=lic.allowed,configured=lic.productConfigured;const desc=lic.status==='agreement_required'?'welcome':lic.status==='clock_error'?'clockDesc':lic.status==='storage_error'?'storageDesc':allowed?'licenseHint':'expiredDesc';
  $('view').innerHTML='<section class="panel license-hero"><div class="license-title"><div class="license-mark">◇</div><div><h2>'+esc(T(lic.status))+'</h2><p>'+esc(T(desc))+'</p></div></div>'+(lic.status==='trial'?'<div class="trial-count"><strong>'+esc(lic.daysRemaining)+'</strong><span>'+esc(T('daysLeft'))+'</span></div>':'')+(lic.trialEndsAt&&lic.status==='trial'?'<p>'+esc(T('trialEnds'))+': '+esc(formatDate(lic.trialEndsAt))+'</p>':'')+(lic.verifiedUntil&&lic.status==='licensed'?'<p>'+esc(T('verifiedUntil'))+': '+esc(formatDate(lic.verifiedUntil))+'</p>':'')+'</section>';
- if(lic.status==='agreement_required'){if(!agreementText&&!showAgreement){showTerms();return}$('view').innerHTML+=renderAgreement();return}
+ if(lic.status==='agreement_required'){if(!agreementText&&!agreementLoading&&!agreementError){void showTerms();return}$('view').innerHTML+=renderAgreement();return}
  if(showAgreement){$('view').innerHTML+=renderAgreement();return}
 
  $('view').innerHTML+='<div class="panel"><h2>Bambodia</h2><p>'+esc(T('productId'))+': '+esc(state.productId)+'</p><p>'+esc(T('licenseHint'))+'</p>'+(!configured?'<p class="warning">'+esc(T('marketNotReady'))+'</p>':'')+'<div class="row">'+B('purchase','market-shop','primary',!configured)+B('orders','market-orders')+B('licenses','market-licenses')+'</div></div><div class="panel"><h2>'+esc(T('licenseKey'))+'</h2><p>'+esc(T('secure'))+'</p><div class="field"><label for="license-key">'+esc(T('licenseKey'))+'</label><input id="license-key" type="password" maxlength="52" autocomplete="off" placeholder="BAM-…" '+(!configured?'disabled':'')+'></div><div class="row">'+B('activate','license-activate','primary',!configured)+B('validate','license-validate','',!configured||!lic.hasCredential)+B('deactivate','license-deactivate','',!configured||!lic.hasCredential)+'</div></div><div class="row">'+B('openFiles','open-files')+B('legalNotice','agreement')+'</div>';
@@ -62,6 +78,7 @@ let toastTimer;function toast(msg,error=false){const el=$('toast');el.textConten
 function errorText(e){const code=String(e?.message||'').match(/\b[A-Z][A-Z_]{3,}\b/g)?.find(k=>window.messages.en[k]);return T(code||'OPERATION_FAILED')}
 async function task(fn,full=false){if(busy)return;busy=true;try{const result=await fn();if(result?.media)setState(result,full);toast(T('done'));}catch(e){toast(errorText(e),true)}finally{busy=false}}
 document.addEventListener('change',e=>{const field=e.target.id;
+ if(field==='agree'){const accept=document.querySelector('[data-action="accept"]');if(accept)accept.disabled=!e.target.checked||!agreementText||agreementLoading||agreementError;return}
  if(field==='collection-filter'){collectionFilter=e.target.value;renderLibrary();return}
  if(field==='category-filter'){categoryFilter=e.target.value;renderLibrary();return}
  if(field==='watch-filter'){watchFilter=e.target.value;renderLibrary();return}
@@ -70,7 +87,7 @@ document.addEventListener('change',e=>{const field=e.target.id;
  const id=e.target.dataset.select;if(id){const mode=$('mergeMode')?.value||'fast';e.target.checked?selected.add(id):selected.delete(id);renderLibrary();$('mergeMode').value=mode}});
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const [a,id]=el.dataset.action.split(':');
- if(a==='nav'){setPage(id);return}if(a==='accept'){if(!$('agree')?.checked){toast(T('AGREEMENT_REQUIRED'),true);return}await task(()=>api.acceptAgreement(),true);return}if(a==='agreement'){page='market';await showTerms();return}if(a==='close-agreement'){showAgreement=false;renderMarket();return}if(a==='open-files'){await task(()=>api.openDownloads());return}if(a==='clear'){selected.clear();renderLibrary();return}if(a==='play'){savePosition();playing=id;setPage('player');return}if(a==='next'||a==='previous'){step(a==='next'?1:-1);return}
+ if(a==='nav'){setPage(id);return}if(a==='accept'){if(!agreementText||agreementLoading||agreementError||!$('agree')?.checked){toast(T('AGREEMENT_REQUIRED'),true);return}await task(()=>api.acceptAgreement(),true);return}if(a==='agreement'){page='market';await showTerms();return}if(a==='agreement-retry'){await showTerms();return}if(a==='close-agreement'){showAgreement=false;renderMarket();return}if(a==='open-files'){await task(()=>api.openDownloads());return}if(a==='clear'){selected.clear();renderLibrary();return}if(a==='play'){savePosition();playing=id;setPage('player');return}if(a==='next'||a==='previous'){step(a==='next'?1:-1);return}
  if(a==='language'){savePosition();await task(()=>api.settings({language:state.language==='en'?'km':'en'}),true);return}
  if(a==='theme'){savePosition();await task(()=>api.settings({theme:state.theme==='dark'?'light':'dark'}),true);return}
  if(a==='scan'){await task(()=>api.scan());setPage('library');return}

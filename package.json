@@ -10,11 +10,12 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
-    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js && node --check src/i18n.js && node --check src/access.cjs && npm test",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js && node --check src/i18n.js && node --check src/access.cjs && node --check src/legal.cjs && npm test",
     "build:win": "electron-builder --win nsis --x64",
     "build:dir": "electron-builder --dir",
     "test:ui": "node test/ui-smoke.cjs",
-    "test:desktop": "node test/desktop-smoke.cjs"
+    "test:desktop": "node test/desktop-smoke.cjs",
+    "test:packaged": "node test/packaged-smoke.cjs"
   },
   "devDependencies": {
     "electron": "45.8.3",
@@ -63,6 +64,12 @@
       {
         "from": "assets/fonts/OFL.txt",
         "to": "Noto-Sans-Khmer-OFL.txt"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "LICENSE",
+        "to": "legal/Honggua-EULA.txt"
       }
     ]
   },

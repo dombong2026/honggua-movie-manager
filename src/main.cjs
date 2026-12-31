@@ -4,6 +4,8 @@ const fs=require('node:fs');const fsp=fs.promises;
 const path=require('node:path');
 const crypto=require('node:crypto');const C=require('./core.cjs'),L=require('./library.cjs');
 const {AccessController,EncryptedStore}=require('./access.cjs'),config=require('./commercial-config.json');
+const {readAgreement}=require('./legal.cjs');
+const agreement=()=>readAgreement({isPackaged:app.isPackaged,resourcesPath:process.resourcesPath});
 // Keep the existing proprietary edition's profile and app identity across the display-name change.
 app.setName('Honggua Movie Manager');
 if(!app.commandLine.hasSwitch('user-data-dir')){
@@ -79,8 +81,8 @@ app.whenReady().then(async()=>{
  win.webContents.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
  win.setMenuBarVisibility(false);win.loadFile(path.join(__dirname,'index.html'));
  register('state',()=>snapshot());
- register('agreement',()=>fs.readFileSync(path.join(__dirname,'../LICENSE'),'utf8'));
- register('accept-agreement',()=>{access.accept();update(false);return snapshot()});
+ register('agreement',agreement);
+ register('accept-agreement',()=>{agreement();access.accept();update(false);return snapshot()});
  register('open-downloads',async()=>{await fsp.mkdir(state().directory,{recursive:true});await shell.openPath(state().directory);return true});
  register('import',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:state().language==='km'?'មេឌៀ':'Media',extensions:[...C.MEDIA].map(x=>x.slice(1))}]});if(!r.canceled){access.requireAccess();for(const file of r.filePaths)addFile(file);update()}return snapshot()});
  register('queue',(rows,authorized,meta={},filename='title')=>{if(authorized!==true||!Array.isArray(rows)||state().jobs.length+rows.length>1000)C.fail('INVALID_SELECTION');const jobs=L.batchRows(rows,meta,filename).map(r=>{const u=C.parseMediaUrl(r.url);const title=C.safeName(r.title||decodeURIComponent(path.basename(u.pathname,path.extname(u.pathname))));const id=crypto.randomUUID();return {...L.metadata(r),id,title,url:u.href,file:path.join(state().directory,(r.filename||title)+'-'+id.slice(0,8)+path.extname(u.pathname).toLowerCase()),status:'queued',bytes:0,total:0}});state().jobs.push(...jobs);update();pump();return snapshot()});
