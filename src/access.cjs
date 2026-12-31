@@ -37,7 +37,7 @@ class EncryptedStore{
  }
 }
 class AccessController{
- constructor({store,productId='',agreementVersion,request,trialService=null,wall=Date.now,monotonic=()=>performance.now()}){
+ constructor({store,productId='',agreementVersion,request,trialService=null,wall=()=>Date.now(),monotonic=()=>performance.now()}){
   this.store=store;this.productId=productId;this.agreementVersion=agreementVersion;this.request=request;this.trialService=trialService;this.trialBusy=false;this.nextTrialCheck=0;this.trialRetryAt=0;this.wall=wall;this.monotonic=monotonic;this.bootWall=wall();this.bootMono=monotonic();this.record=null;this.failed=false;this.busy=false;this.lastSaved=0;this.nextCheck=0;this.retryAt=0;
   try{this.record=store.load(this.bootWall);this.enforceTime();this.persist(true)}catch{this.failed=true}
  }
