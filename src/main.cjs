@@ -1,10 +1,11 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,dialog,protocol,shell,safeStorage}=require('electron');
+const {app,BrowserWindow,ipcMain,dialog,protocol,shell,safeStorage,session}=require('electron');
 const fs=require('node:fs');const fsp=fs.promises;
 const path=require('node:path');
 const crypto=require('node:crypto');const C=require('./core.cjs'),L=require('./library.cjs'),{Catalog,publicUrl}=require('./catalog.cjs');
 const {AccessController,EncryptedStore}=require('./access.cjs'),config=require('./build-config.cjs').validateBuildConfig(require('./commercial-config.json')),T=require('./trial.cjs');
 const {readAgreement}=require('./legal.cjs');
+const {OfficialSite}=require('./official-site.cjs');
 const agreement=()=>readAgreement({isPackaged:app.isPackaged,resourcesPath:process.resourcesPath});
 // Keep the existing proprietary edition's profile and app identity across the display-name change.
 app.setName('Honggua Movie Manager');
@@ -14,7 +15,7 @@ if(!app.commandLine.hasSwitch('user-data-dir')){
 }
 const acquired=process.platform==='linux'?true:app.requestSingleInstanceLock();if(!acquired)app.quit();
 protocol.registerSchemesAsPrivileged([{scheme:'honggua-media',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}},{scheme:'honggua-catalog',privileges:{standard:true,secure:true}}]);
-let win,store,access,catalog,quitting=false,running=new Map(),timer,lastAccess='',processing=new Set(),ffmpegInfo={available:false,version:''};
+let win,store,access,catalog,officialSite,quitting=false,running=new Map(),timer,lastAccess='',processing=new Set(),ffmpegInfo={available:false,version:''};
 const state=()=>store.state;
 const availableMedia=()=>state().media.map(m=>({...m,available:fs.existsSync(m.file)}));
 const snapshot=()=>({...state(),ffmpegInfo:{available:ffmpegInfo.available,version:ffmpegInfo.version},jobs:state().jobs.map(({url,file,...j})=>j),media:state().media.map(({file,...m})=>({...m,available:fs.existsSync(file),stream:'honggua-media://local/'+m.id})),productId:config.productId,releaseChannel:config.releaseChannel,license:access.snapshot(),version:app.getVersion()});
@@ -39,9 +40,10 @@ function jobAction(j,action){
  else if(action==='remove'&&!running.has(j.id)){state().jobs=state().jobs.filter(x=>x!==j);}
  else if(!['pause','retry','remove'].includes(action))C.fail('INVALID_ACTION');
 }
-const gated=new Set(['import','queue','job','all-jobs','media','progress','merge','scan','edit-media','transcode','clear-history','catalog-list','catalog-detail','catalog-configure','catalog-download']);
+const gated=new Set(['import','queue','job','all-jobs','media','progress','merge','scan','edit-media','transcode','clear-history','catalog-list','catalog-detail','catalog-configure','catalog-download','official-browse','official-external']);
 function enforceRevocation(){
  if(access.snapshot().allowed)return;
+ officialSite?.close();
  let changed=false;
  for(const j of state().jobs){if(j.status==='queued'){j.status='paused';changed=true}if(running.has(j.id))running.get(j.id).abort()}
  for(const c of processing)c.abort();if(changed)store.save();
@@ -90,6 +92,9 @@ app.whenReady().then(async()=>{
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
  win.webContents.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
  win.setMenuBarVisibility(false);win.loadFile(path.join(__dirname,'index.html'));
+ officialSite=new OfficialSite({BrowserWindow,session,shell,parent:win,requireAccess:()=>access.requireAccess()});
+ register('official-browse',mode=>officialSite.open(mode));
+ register('official-external',mode=>officialSite.external(mode));
  register('state',()=>snapshot());
  register('agreement',agreement);
  register('accept-agreement',async()=>{agreement();access.accept();try{if(trialService)await access.refreshTrial();return snapshot()}finally{update(false)}});
@@ -132,6 +137,6 @@ app.whenReady().then(async()=>{
  timer=setInterval(tick,1000);tick();
 
 });
-app.on('before-quit',()=>{quitting=true;clearInterval(timer);access?.flush();for(const c of running.values())c.abort();for(const c of processing)c.abort();if(store){for(const j of state().jobs)if(['running','queued'].includes(j.status))j.status='paused';store.save()}});
+app.on('before-quit',()=>{quitting=true;officialSite?.close();clearInterval(timer);access?.flush();for(const c of running.values())c.abort();for(const c of processing)c.abort();if(store){for(const j of state().jobs)if(['running','queued'].includes(j.status))j.status='paused';store.save()}});
 app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
 app.on('window-all-closed',()=>app.quit());

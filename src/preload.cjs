@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('honggua',{
   acceptAgreement:()=>ipcRenderer.invoke('accept-agreement'),
   refreshTrial:()=>ipcRenderer.invoke('refresh-trial'),
   openDownloads:()=>ipcRenderer.invoke('open-downloads'),
+  officialBrowse:mode=>ipcRenderer.invoke('official-browse',mode),
+  officialExternal:mode=>ipcRenderer.invoke('official-external',mode),
   catalogList:(params,force)=>ipcRenderer.invoke('catalog-list',params,force),
   catalogDetail:id=>ipcRenderer.invoke('catalog-detail',id),
   catalogConfigure:(source,confirmed)=>ipcRenderer.invoke('catalog-configure',source,confirmed),

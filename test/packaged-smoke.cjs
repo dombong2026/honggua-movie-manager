@@ -33,6 +33,9 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
   await page.locator('[data-action="accept"]').click();
   await page.getByRole('heading',{name:'Browse',exact:true}).waitFor();
   await page.getByRole('heading',{name:'No catalog connected'}).waitFor();
+  assert.ok(await page.getByRole('button',{name:'Browse official website'}).isVisible());
+  assert.ok(await page.getByRole('button',{name:'Open in browser'}).isVisible());
+  assert.match(await page.evaluate(()=>window.honggua.officialBrowse('https://example.org/').then(()=>'',e=>e.message)),/INVALID_ACTION/);
   assert.equal((await page.evaluate(()=>window.honggua.catalogList({}))).configured,false);
   const first=await page.evaluate(()=>window.honggua.state());
   assert.equal(first.license.status,'trial');assert.equal(first.license.daysRemaining,7);

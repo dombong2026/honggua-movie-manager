@@ -1,6 +1,14 @@
 'use strict';
 (()=>{
 const pairs={
+ officialTitle:['Hongguo website','គេហទំព័រ Hongguo'],
+ officialDescription:['Browse the provider’s official site (its own language). Use your connected catalog for authorized episode downloads.','រុករកគេហទំព័រផ្លូវការរបស់អ្នកផ្គត់ផ្គង់ (តាមភាសារបស់គេហទំព័រ)។ ប្រើកាតាឡុកដែលបានភ្ជាប់ដើម្បីទាញយកភាគដែលមានការអនុញ្ញាត។'],
+ officialBrowse:['Browse official website','រុករកគេហទំព័រផ្លូវការ'],
+ officialRanking:['Open official rankings','បើកចំណាត់ថ្នាក់ផ្លូវការ'],
+ officialNew:['Open official new releases','បើកបញ្ជីរឿងថ្មីផ្លូវការ'],
+ officialExternal:['Open in browser','បើកក្នុងកម្មវិធីរុករក'],
+ OFFICIAL_SITE_UNAVAILABLE:['The official site could not be opened here. Try Open in browser.','មិនអាចបើកគេហទំព័រផ្លូវការនៅទីនេះបានទេ។ សូមសាកល្បងបើកក្នុងកម្មវិធីរុករក។'],
+ OFFICIAL_SITE_BUSY:['The official site is still loading.','គេហទំព័រផ្លូវការកំពុងផ្ទុក។'],
  browse:['Browse','រុករក'],browseDesc:['Discover movies and series from your authorized catalog.','ស្វែងរកភាពយន្ត និងរឿងភាគពីកាតាឡុកដែលមានការអនុញ្ញាត។'],
  ranking:['Ranking','ចំណាត់ថ្នាក់'],rankingDesc:['Explore the ranking supplied by your catalog provider.','មើលចំណាត់ថ្នាក់ដែលផ្តល់ដោយអ្នកផ្គត់ផ្គង់កាតាឡុក។'],
  newReleases:['New releases','រឿងចេញថ្មី'],newReleasesDesc:['Find recently released movies and series.','ស្វែងរកភាពយន្ត និងរឿងភាគដែលទើបចេញផ្សាយ។'],

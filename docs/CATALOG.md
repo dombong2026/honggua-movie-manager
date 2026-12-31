@@ -2,7 +2,7 @@
 
 The desktop app opens Browse when access is active. It reads a saved provider
 feed automatically; Browse, Ranking and New releases all use the same provider's
-data. No catalog is embedded by default. The provider must have permission to
+data. No licensed native catalog is embedded by default. The provider must have permission to
 display titles and posters and offer direct downloads of the indicated episodes.
 The GitHub reference is not a content license or a supported partner API.
 
@@ -23,8 +23,22 @@ The GitHub reference is not a content license or a supported partner API.
    Missing or non-downloadable episodes cannot be queued. Downloads already
    registered in Library or the queue are not duplicated.
 
-There is no configured live Hongguo endpoint in this release. A real commercial
-Hongguo catalog requires a provider/rights-holder-approved feed and verification.
+## Browse the official Hongguo website without an API
+
+Browse, Ranking and New releases now each provide a button that opens the
+corresponding public page on https://hongguoduanju.com in an isolated window
+owned by the desktop app. No API key or separate service is needed. The provider
+controls the website, including its language, login and playback availability.
+The second button opens the same fixed address in the system browser if the
+embedded site fails. The native application remains English and Khmer.
+
+The embedded browser has an in-memory session, sandboxed renderer, no Node
+integration and no application bridge. Website popups, device permissions,
+browser downloads and off-site top-level navigation are denied. It closes
+when app access is revoked. It does not scrape titles, extract stream URLs,
+decrypt protected content or feed website playback into the native queue.
+The separate authorized catalog and direct-file download features are unchanged.
+A live native Hongguo catalog requires a provider-approved feed and verification.
 
 ## JSON contract (synthetic example only)
 

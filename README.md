@@ -32,12 +32,15 @@ GPL edition on the main branch.
   app ID prevent interference with the GPL edition.
 
 ## Catalog discovery | ការរុករកកាតាឡុក
-The Browse, Ranking and New Releases views automatically synchronize a saved
+The Browse, Ranking and New Releases views offer direct access to the corresponding
+public Hongguo website in a sandboxed, isolated window (or the system browser),
+without an API or separate service. The website retains its own language and
+access rules. These views also automatically synchronize a saved
 authorized provider feed. Search by title or ID, filter by kind and genre,
 view the supplied poster and episode list, and queue explicitly permitted
 episodes. Downloaded episodes are indexed in the local Library.
 See [provider configuration and JSON contract](docs/CATALOG.md).
-No live Hongguo feed is configured or verified; software source rights do
+No licensed native Hongguo download feed is configured or verified; software source rights do
 not grant content-download rights. The production listing is still private.
 
 ## Build & QA | ការបង្កើត និងធ្វើតេស្ត

@@ -11,9 +11,36 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  assert.equal(await page.evaluate(()=>typeof window.require),'undefined');assert.equal(await page.evaluate(()=>typeof window.honggua.importMedia),'function');
  assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
  assert.match(await page.evaluate(()=>window.honggua.importMedia().then(()=>'',e=>e.message)),/ACCESS_REQUIRED/);assert.match(await page.evaluate(()=>window.honggua.catalogList({}).then(()=>'',e=>e.message)),/ACCESS_REQUIRED/);
+ assert.match(await page.evaluate(()=>window.honggua.officialBrowse('browse').then(()=>'',e=>e.message)),/ACCESS_REQUIRED/);
  await page.locator('#agree').check();await page.getByRole('button',{name:'Accept and start trial'}).click();
  await page.getByRole('heading',{name:'Browse',exact:true}).waitFor();const trial=await page.evaluate(()=>window.honggua.state());assert.equal(trial.license.daysRemaining,7);assert.equal(trial.productId,'210372609');assert.equal(trial.license.productConfigured,true);assert.equal(await page.title(),'Honggua Movie Manager');assert.equal(await instance.evaluate(({app})=>app.getName()),'Honggua Movie Manager');
- await instance.evaluate(({shell})=>{shell.openExternal=async url=>{global.__hgmCheckoutUrl=url}});
+ await instance.evaluate(({shell,BrowserWindow})=>{
+  shell.openExternal=async url=>{global.__hgmCheckoutUrl=url};
+  const original=BrowserWindow.prototype.loadURL;
+  BrowserWindow.prototype.loadURL=function(url,...args){
+   if(new URL(url).origin==='https://hongguoduanju.com'){global.__hgmOfficialUrl=url;return original.call(this,'data:text/html,<title>Official website QA fixture</title><h1>Synthetic provider page</h1>')}
+   return original.call(this,url,...args);
+  };
+ });
+ await page.getByRole('button',{name:'Browse official website'}).click();
+ await instance.evaluate(async ({BrowserWindow})=>{for(let i=0;i<100;i++){const child=BrowserWindow.getAllWindows().find(w=>w.getParentWindow());if(child&&child.isVisible()&&!child.webContents.isLoading())return;await new Promise(r=>setTimeout(r,100))}throw new Error('Official window not ready')});
+ const official=await instance.evaluate(async ({BrowserWindow,session})=>{
+  const child=BrowserWindow.getAllWindows().find(w=>w.getParentWindow());
+  if(!child)return null;
+  const prefs=child.webContents.getLastWebPreferences();
+  let blocked=false,redirectBlocked=false;
+  child.webContents.emit('will-navigate',{url:'https://example.org/',preventDefault:()=>blocked=true});
+  child.webContents.emit('will-redirect',{url:'https://example.org/',isMainFrame:true,preventDefault:()=>redirectBlocked=true});
+  const surface=await child.webContents.executeJavaScript('({bridge:typeof window.honggua,node:typeof window.require,fixture:document.title})');
+  const result={url:global.__hgmOfficialUrl,blocked,redirectBlocked,separate:child.webContents.session!==session.defaultSession,persistent:child.webContents.session.isPersistent(),sandbox:prefs.sandbox,contextIsolation:prefs.contextIsolation,nodeIntegration:prefs.nodeIntegration,preload:!!prefs.preload,surface};
+  child.close();return result;
+ });
+ assert.ok(official);assert.equal(official.url,'https://hongguoduanju.com/');assert.ok(official.blocked&&official.redirectBlocked&&official.separate&&official.sandbox&&official.contextIsolation);assert.equal(official.persistent,false);assert.equal(official.nodeIntegration,false);assert.equal(official.preload,false);assert.deepEqual(official.surface,{bridge:'undefined',node:'undefined',fixture:'Official website QA fixture'});
+ await page.locator('#sidebar [data-action="nav:ranking"]').click();await page.getByRole('button',{name:'Open in browser'}).click();
+ assert.equal(await instance.evaluate(()=>global.__hgmCheckoutUrl),'https://hongguoduanju.com/rank/hot-drama');
+ await page.locator('#sidebar [data-action="nav:newReleases"]').click();await page.getByRole('button',{name:'Open in browser'}).click();
+ assert.equal(await instance.evaluate(()=>global.__hgmCheckoutUrl),'https://hongguoduanju.com/rank/new-drama');
+ console.log('PASS: real isolated Electron official-site window, fixed destinations, off-origin navigation rejection, no app/Node bridge, ephemeral session and external fallback');
  await page.locator('#sidebar [data-action="nav:market"]').click();await page.getByRole('button',{name:'Purchase license'}).click();
  assert.equal(await instance.evaluate(()=>global.__hgmCheckoutUrl),'https://bambodia.com/account/orders/new/210372609');
  await page.locator('#sidebar [data-action="nav:library"]').click();
@@ -56,7 +83,7 @@ const {_electron:electron}=require('playwright'),assert=require('node:assert/str
  instance=await start(7*86400000+60000);page=await instance.firstWindow();await page.waitForFunction(async()=>!(await window.honggua.state()).license.allowed);
  let expired=await page.evaluate(()=>window.honggua.state());assert.equal(expired.license.status,'trial_expired');assert.equal(expired.license.trialEndsAt,trial.license.trialEndsAt);assert.equal(expired.media.length,1);
  assert.ok(await page.locator('[data-action="nav:library"]').isDisabled());
- for(const method of ['importMedia','queue','merge','media','progress','allJobs','scan','editMedia','transcode','clearHistory','catalogList','catalogDetail','catalogConfigure','catalogDownload'])assert.match(await page.evaluate(method=>window.honggua[method]().then(()=>'',e=>e.message),method),/ACCESS_REQUIRED/);
+ for(const method of ['importMedia','queue','merge','media','progress','allJobs','scan','editMedia','transcode','clearHistory','catalogList','catalogDetail','catalogConfigure','catalogDownload','officialBrowse','officialExternal'])assert.match(await page.evaluate(method=>window.honggua[method]().then(()=>'',e=>e.message),method),/ACCESS_REQUIRED/);
  assert.equal(await page.evaluate(()=>window.honggua.settings({productId:'123456789'}).then(s=>s.productId)), '210372609');
  assert.equal(await page.evaluate(()=>window.honggua.state().then(s=>s.license.allowed)),false);await fs.access(clip);
  console.log('PASS: native Electron '+(process.platform==='win32'?'Windows OS-encrypted':'Linux test-encrypted')+' trial, IPC lock, local playback, Khmer settings, restart/expiration, product pinning and intact media');
